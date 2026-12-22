@@ -11,10 +11,10 @@ import {
   describeItem,
   LINKABLE_COLLECTIONS,
   MAX_LINKS,
-  readLinks,
   refKey,
   type ItemRef,
   type LinkableCollection,
+  type RelationOwner,
 } from "@/lib/relations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ import { FormOverlay } from "@/components/common/form-overlay";
 import { useLinkableState, useRelations } from "@/components/relations/use-relations";
 
 type LinkItemsPickerProps = {
-  item: ItemRef;
+  item: RelationOwner;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title?: string;
@@ -43,7 +43,7 @@ export function LinkItemsPicker({ item, open, onOpenChange, title = "Link items"
   const listId = useId();
   const state = useLinkableState();
   const { phase } = useVaultSync();
-  const { related, link } = useRelations(item);
+  const { related, linkCount, link } = useRelations(item);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string[]>([]);
@@ -75,8 +75,7 @@ export function LinkItemsPicker({ item, open, onOpenChange, title = "Link items"
     (entry) => (activeFilter === "all" || entry.ref.collection === activeFilter) && tokens.every((token) => entry.haystack.includes(token))
   );
 
-  const ownLinks = readLinks(state[item.collection].find((entry) => entry.id === item.id)?.links).length;
-  const remaining = Math.max(0, MAX_LINKS - ownLinks);
+  const remaining = Math.max(0, MAX_LINKS - linkCount);
   const atLimit = selected.length >= remaining;
 
   const reset = () => {

@@ -1,11 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, PiggyBank, TrendingUp, Wallet } from "lucide-react";
-import type { BalanceChange, BankAccount, CreditCard, DebtDirection, Holding, HoldingKind, MoneyCategoryId, MoneyCountable } from "@/lib/types";
+import type { BalanceChange, BankAccount, CreditCard, Debt, DebtDirection, Holding, HoldingKind, MoneyCategoryId, MoneyCountable, Transaction } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
 import { lastChangedOn, toPaise } from "@/lib/balances";
 import { bankNameOf } from "@/lib/banks";
 import { availableOf, owedOf, surplusOf } from "@/lib/credit-cards";
 import { getDebts } from "@/lib/finance/selectors";
+import { activeTransactions } from "@/lib/finance/history";
+import { undoneEdits } from "@/lib/finance/ledger";
 import { accountLabel } from "@/lib/selectors";
 
 export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards"> & Partial<Pick<VaultState, "preferences" | "debitCards" | "debts">>;
@@ -184,8 +186,7 @@ export type FinancialSummary = {
   excluded: MoneyCountable[];
 };
 
-export function getFinancialSummary(state: MoneyState): FinancialSummary {
-  const summary = getMoneySummary(state);
+export function getFinancialSummary(state: MoneyState, summary: MoneySummary = getMoneySummary(state)): FinancialSummary {
   const byCategory = Object.fromEntries(summary.categories.map((category) => [category.id, category.total])) as Record<SummaryCategoryId, number>;
   const byCategoryCounted = Object.fromEntries(
     summary.categories.map((category) => [category.id, summary.excluded.includes(category.id as MoneyCountable) ? 0 : category.total])
@@ -261,4 +262,46 @@ export function getMoveSources(state: MoneyState): MoneyEntry[] {
 
 export function canMove(from: MoneyEntry, amount: number) {
   return toPaise(amount) > 0 && toPaise(amount) <= toPaise(from.amount ?? 0);
+}
+
+export function debtProgress(debt: Debt, transactions: readonly Transaction[]) {
+  const paid = sumMoney(
+    activeTransactions(transactions)
+      .filter(({ links, kind }) => kind === "repay" && links?.debtId === debt.id)
+      .map(({ amount }) => Math.abs(amount ?? 0))
+  );
+  return paid > 0 ? { paid, total: sumMoney([debt.amount, paid]) } : undefined;
+}
+
+export function investmentGain({ amount, invested }: Pick<Holding, "amount" | "invested">) {
+  if (!invested || invested <= 0) return undefined;
+  const gain = sumMoney([amount, -invested]);
+  return { gain, percent: Math.round((gain / invested) * 1000) / 10 };
+}
+
+export type MonthFlow = { month: string; moneyIn: number; moneyOut: number };
+
+export function monthlyBankFlow(transactions: readonly Transaction[], today: string, months = 6): MonthFlow[] {
+  const [year, month] = today.split("-").map(Number);
+  const keyOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  const keys = Array.from({ length: months }, (_, index) => keyOf(new Date(year, month - months + index, 1)));
+  const undone = undoneEdits(transactions);
+  const moves = activeTransactions(transactions).flatMap((entry) => {
+    if (entry.target.collection !== "bankAccounts" || entry.kind === "transfer" || entry.mode === "move" || undone.has(entry.id)) return [];
+    const spentOrPaid = entry.mode === "spent" || entry.mode === "paid";
+    const signed = entry.direction
+      ? Math.abs(entry.amount ?? 0) * (entry.direction === "credit" ? 1 : -1)
+      : spentOrPaid
+        ? (entry.delta ?? 0)
+        : 0;
+    return signed ? [{ month: keyOf(new Date(entry.at)), signed }] : [];
+  });
+  return keys.map((key) => {
+    const own = moves.filter((move) => move.month === key);
+    return {
+      month: key,
+      moneyIn: sumMoney(own.map(({ signed }) => Math.max(signed, 0))),
+      moneyOut: sumMoney(own.map(({ signed }) => Math.max(-signed, 0))),
+    };
+  });
 }

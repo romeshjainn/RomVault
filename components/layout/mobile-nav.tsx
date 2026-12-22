@@ -8,9 +8,10 @@ import { InstallAppButton } from "@/components/offline/install-app-button";
 
 type MobileNavSheetProps = {
   children: React.ReactNode;
+  dueCount?: number;
 };
 
-export function MobileNavSheet({ children }: MobileNavSheetProps) {
+export function MobileNavSheet({ children, dueCount }: MobileNavSheetProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -27,6 +28,7 @@ export function MobileNavSheet({ children }: MobileNavSheetProps) {
         </SheetHeader>
         <SidebarNav
           onNavigate={close}
+          dueCount={dueCount}
           className="flex-1 overflow-y-auto px-3 pt-2 pb-2"
         />
         <div className="shrink-0 px-3 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">

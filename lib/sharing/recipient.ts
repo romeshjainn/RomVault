@@ -39,9 +39,12 @@ export async function fetchShareFile(
   url: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<DecryptedShareFile> {
-  const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-  if (!response.ok) throw new Error("Shared file download failed.");
-  const encrypted = new Uint8Array(await response.arrayBuffer());
+  const load = async () => {
+    const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!response.ok) throw new Error("Shared file download failed.");
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const encrypted = await load().catch(load);
   const plain = await decryptShareFile(key, file.id, encrypted);
   return { ...file, blob: new Blob([plain], { type: file.mime }) };
 }

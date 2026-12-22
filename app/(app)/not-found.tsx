@@ -10,10 +10,10 @@ export default function NotFound() {
       </span>
       <h2 className="mt-4 text-base font-semibold tracking-tight">Page not found</h2>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        This section doesn&apos;t exist. Use the navigation or head back to your dashboard.
+        This section doesn&apos;t exist. Use the navigation or head back to Home.
       </p>
       <Button asChild className="mt-6 h-11 px-4 md:h-10">
-        <Link href="/">Go to dashboard</Link>
+        <Link href="/">Go to Home</Link>
       </Button>
     </section>
   );

@@ -5,10 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KEYRING_CHECK_MIN_GAP_MS } from "@/lib/vault/keyring-watch";
 import { createMemoryRepo, fastKdfParams, NEW_PASSWORD, PASSWORD, USER_ID, type MemoryRepo } from "./fixtures";
 
-const state = vi.hoisted(() => ({ repo: null as MemoryRepo | null }));
+const state = vi.hoisted(() => ({ repo: null as MemoryRepo | null, canReset: false, resets: [] as FormData[], resetResult: "success" }));
 
 vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
-vi.mock("@/app/(app)/settings/actions", () => ({ changeAccountPassword: async () => ({ status: "idle" }) }));
+vi.mock("@/app/(app)/settings/actions", () => ({
+  changeAccountPassword: async () => ({ status: "idle" }),
+  canResetAccountPassword: async () => state.canReset,
+  resetAccountPassword: async (form: FormData) => {
+    state.resets.push(form);
+    return { status: state.resetResult };
+  },
+}));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     auth: {
@@ -89,6 +96,9 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   state.repo = createMemoryRepo();
+  state.canReset = false;
+  state.resets = [];
+  state.resetResult = "success";
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -201,6 +211,61 @@ describe("VaultGate", () => {
     await act(async () => button("Reset and unlock").click());
     await until(() => text().includes("Save your new recovery key"));
     expect(text()).not.toContain("Secret app content");
+  });
+
+  async function resetFromLockScreen() {
+    const { createVaultSessionCore } = await import("@/lib/vault/session-core");
+    const { createAttemptLimiter } = await import("@/lib/vault/backoff");
+    const core = createVaultSessionCore({ userId: USER_ID, repo: state.repo!, limiter: createAttemptLimiter(), kdfParams: fastKdfParams });
+    await core.load();
+    const { recoveryKey } = await core.setup(PASSWORD);
+    const { vaultProof } = await import("@/lib/recovery/remote-crypto");
+    const proof = await vaultProof(await core.confirmVaultKey(PASSWORD));
+    core.dispose();
+    await act(async () =>
+      root.render(
+        <VaultGate userId={USER_ID}>
+          <p>Secret app content</p>
+        </VaultGate>,
+      ),
+    );
+    await until(() => text().includes("Vault is locked"));
+    await act(async () => button("Forgot master password?").click());
+    await act(async () => {
+      setValue(byId("recovery-key"), recoveryKey);
+      setValue(byId("recovery-master-password"), NEW_PASSWORD);
+      setValue(byId("recovery-master-confirm"), NEW_PASSWORD);
+    });
+    await act(async () => button("Reset and unlock").click());
+    await until(() => text().includes("Save your new recovery key"));
+    return proof;
+  }
+
+  async function confirmKey() {
+    const groups = [...container.querySelectorAll("ol li")].map((li) => li.lastChild?.textContent ?? "");
+    await act(async () => button("I've saved it").click());
+    const index = Number(container.querySelector("label[for='recovery-confirm']")!.textContent!.replace(/\D/g, "")) - 1;
+    await act(async () => setValue(byId("recovery-confirm"), groups[index]));
+    await act(async () => button("Finish").click());
+    await until(() => text().includes("Secret app content"));
+  }
+
+  it("also resets the sign-in password with a vault proof when remote recovery is set up", async () => {
+    state.canReset = true;
+    const proof = await resetFromLockScreen();
+    expect(text()).not.toContain("Sign-in still uses your old password");
+    await confirmKey();
+    expect(state.resets).toHaveLength(1);
+    expect(state.resets[0].get("proof")).toBe(proof);
+    expect(String(state.resets[0].get("password"))).toMatch(/^Vk1/);
+    expect([...state.resets[0].values()].join()).not.toContain(NEW_PASSWORD);
+  });
+
+  it("warns that sign-in keeps the old password when there is no proof to check", async () => {
+    await resetFromLockScreen();
+    await until(() => text().includes("Sign-in still uses your old password"));
+    await confirmKey();
+    expect(state.resets).toHaveLength(0);
   });
 
   it("locks after a master password change and only accepts the new password", async () => {

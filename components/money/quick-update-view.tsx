@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowLeftRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,11 @@ export function QuickUpdateView() {
   const editor = useMoneyEditor();
   const list = useRef<HTMLDivElement>(null);
   const summary = getMoneySummary(state);
+  const [stamps, setStamps] = useState<Record<string, string>>({});
+  const unseen = summary.categories.flatMap((category) => category.entries).filter((entry) => !(entry.id in stamps));
+  if (unseen.length > 0) setStamps({ ...stamps, ...Object.fromEntries(unseen.map((entry) => [entry.id, entry.updatedOn ?? ""])) });
   const groups = summary.categories
+    .map((category) => ({ ...category, entries: [...category.entries].sort((a, b) => (stamps[a.id] ?? "").localeCompare(stamps[b.id] ?? "")) }))
     .map((category) => (category.id === "cash" && category.entries.length === 0 ? { ...category, entries: [newCashEntry()] } : category))
     .filter((category) => category.entries.length > 0);
 

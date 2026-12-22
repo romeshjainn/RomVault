@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, ExternalLink, Eye, Pencil, Star, StarOff, Trash2, User } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, Pencil, Pin, PinOff, Trash2, User } from "lucide-react";
 import type { Credential } from "@/lib/types";
 import { safeHref } from "@/lib/credentials";
 import { useCopy } from "@/lib/use-copy";
@@ -53,7 +53,7 @@ export function CredentialRowMenu({ credential, onView, onEdit, onTogglePin, onO
           Edit login
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onTogglePin}>
-          {credential.favorite ? <StarOff aria-hidden /> : <Star aria-hidden />}
+          {credential.favorite ? <PinOff aria-hidden /> : <Pin aria-hidden />}
           {credential.favorite ? "Unpin" : "Pin to top"}
         </DropdownMenuItem>
         {href && (

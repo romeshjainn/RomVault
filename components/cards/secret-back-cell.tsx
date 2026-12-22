@@ -25,11 +25,11 @@ export function SecretBackCell({ label, value }: SecretBackCellProps) {
           className="flex min-h-11 min-w-0 items-center justify-between gap-1 rounded-lg bg-face-foreground/10 px-2 py-1 text-left outline-none transition-[background-color,scale] duration-150 hover:bg-face-foreground/16 focus-visible:ring-3 focus-visible:ring-face-foreground/60 active:scale-[0.97] motion-reduce:transition-none @[17rem]:px-2.5"
         >
           <span className="min-w-0">
-            <span className="block text-[0.625rem] text-face-foreground/70">
+            <span className="block text-xs">
               <span className="sr-only">Show </span>
               {label}
             </span>
-            <span aria-hidden className="block truncate font-mono text-[0.8125rem] font-medium tracking-widest @[19rem]:text-sm">
+            <span aria-hidden className="block truncate font-mono text-sm font-medium tracking-widest">
               ••••
             </span>
           </span>

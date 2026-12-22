@@ -3,7 +3,7 @@
 import { FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { documentTypes } from "@/lib/document-types";
-import { formatDate } from "@/lib/format";
+import { expiryTextClass, formatDate, getExpiryStatus } from "@/lib/format";
 import type { SharedDetail, SharedDocument, SharedFile } from "@/lib/sharing/bundle";
 import { SharedFiles, type SharedFileState } from "./shared-files";
 import { SharedValue } from "./shared-value";
@@ -17,20 +17,27 @@ type SharedDocumentCardProps = {
   onRetry: () => void;
 };
 
-function DetailList({ title, items }: { title: string; items: SharedDetail[] }) {
+type Item = SharedDetail & { expiry?: boolean };
+
+function DetailList({ title, items }: { title: string; items: Item[] }) {
   if (items.length === 0) return null;
   return (
     <section>
       <h3 className="text-sm font-semibold">{title}</h3>
       <dl className="mt-1 divide-y">
-        {items.map((item, index) => (
+        {items.map((item, index) => {
+          const status = item.expiry ? getExpiryStatus(item.value) : null;
+          const due = status && status.tone !== "valid" ? status : null;
+          return (
           <div key={`${item.label}-${index}`} className="flex items-baseline justify-between gap-4 py-2.5">
             <dt className="shrink-0 text-sm text-muted-foreground">{item.label}</dt>
-            <dd className={cn("min-w-0 text-right text-sm break-words", (item.mono || item.date) && "font-mono tabular-nums")}>
+            <dd className={cn("min-w-0 text-right text-sm break-words", (item.mono || item.date) && "font-mono tabular-nums", due && expiryTextClass[due.tone])}>
               {item.date ? formatDate(item.value) : item.value}
+              {due && ` · ${due.label}`}
             </dd>
           </div>
-        ))}
+          );
+        })}
       </dl>
     </section>
   );
@@ -40,10 +47,10 @@ export function SharedDocumentCard({ document: doc, fileStates, allowDownload, d
   const config = documentTypes.find((type) => type.id === doc.type);
   const Icon = config?.icon ?? FileText;
   const details: SharedDetail[] = [{ label: "Name on document", value: doc.holder }, ...doc.details].filter((item) => item.value);
-  const validity: SharedDetail[] = [
+  const validity: Item[] = [
     ...(doc.issuer ? [{ label: doc.issuerLabel, value: doc.issuer }] : []),
     ...(doc.issuedOn ? [{ label: "Issued on", value: doc.issuedOn, date: true }] : []),
-    ...(doc.expiresOn ? [{ label: "Expires on", value: doc.expiresOn, date: true }] : []),
+    ...(doc.expiresOn ? [{ label: "Expires on", value: doc.expiresOn, date: true, expiry: true }] : []),
   ];
 
   return (

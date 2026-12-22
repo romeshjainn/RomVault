@@ -58,7 +58,7 @@ export function FilePreviewFrame({ file, preview, className }: FilePreviewFrameP
     content = (
       <Panel icon={AlertCircle} title="Couldn't open file" description={state.error.message} tone="destructive">
         {state.error.retryable && (
-          <Button type="button" variant="outline" size="sm" className="mt-3 h-10 bg-card md:h-8" onClick={retry}>
+          <Button type="button" variant="outline" size="sm" className="mt-3 h-11 bg-card md:h-8" onClick={retry}>
             <RotateCw aria-hidden />
             Try again
           </Button>

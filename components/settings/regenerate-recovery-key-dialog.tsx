@@ -106,7 +106,7 @@ function RegenerateRecoveryKeyOverlay({ onOpenChange }: Omit<DialogProps, "open"
         </FormField>
         <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
           The new key is shown once. You&apos;ll copy or download it, then confirm part of it before closing. Your other
-          devices lock and ask for your master password again.
+          devices lock and ask for your master password again. If biometric unlock is on, confirm it once more when asked, or it turns off.
         </p>
       </form>
     </SettingsOverlay>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Copy, Eye, EyeOff, Lock, Moon, ReceiptText, Search, Sun, type LucideIcon } from "lucide-react";
+import { CalendarClock, Copy, Eye, EyeOff, Keyboard, Lock, Moon, ReceiptText, Search, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -15,9 +15,12 @@ import { getRecentItems } from "@/lib/selectors";
 import { formatRelative } from "@/lib/format";
 import { reminderHref, reminderWhen } from "@/lib/important-dates";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { useIsDesktop } from "@/lib/use-media-query";
 import { useModifierLabel } from "@/lib/use-apple-platform";
 import { countResults, normalizeSearch, searchTokens, searchVault } from "@/components/layout/vault-search";
+import { KeyboardShortcutsDialog } from "@/components/layout/keyboard-shortcuts-dialog";
 import { Button } from "@/components/ui/button";
+import { usePrivacyMask } from "@/components/common/use-privacy-mask";
 import {
   Command,
   CommandDialog,
@@ -55,10 +58,13 @@ export function CommandSearch({ className }: { className?: string }) {
   const state = useVault();
   const meta = useItemMeta();
   const modifier = useModifierLabel();
+  const isDesktop = useIsDesktop();
   const { lock } = useVaultSession();
+  const [masked, toggleMask] = usePrivacyMask();
   const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -83,7 +89,7 @@ export function CommandSearch({ className }: { className?: string }) {
 
   const tokens = searchTokens(query);
   const searching = tokens.length > 0;
-  const groups = open && searching ? searchVault(state, query, { masked: state.preferences.maskByDefault }) : [];
+  const groups = open && searching ? searchVault(state, query, { masked }) : [];
   const recent = open && !searching ? getRecentItems(state, meta, 5) : [];
   const navMatches = searching ? allNavItems.filter((item) => matchesLabel(item.label, tokens)) : allNavItems;
   const settingMatches = searching ? settingsLinks.filter((item) => matchesLabel(`${item.label} ${item.description}`, tokens)) : [];
@@ -95,7 +101,6 @@ export function CommandSearch({ className }: { className?: string }) {
   const reminders = searching
     ? state.reminders.filter((reminder) => matchesLabel(reminder.title, tokens)).slice(0, REMINDER_LIMIT)
     : [];
-  const masked = state.preferences.maskByDefault;
   const dark = resolvedTheme === "dark";
   const actions = [
     { id: "lock", label: "Lock vault", icon: Lock, run: () => lock() },
@@ -105,10 +110,11 @@ export function CommandSearch({ className }: { className?: string }) {
       label: masked ? "Show sensitive values" : "Hide sensitive values",
       icon: masked ? Eye : EyeOff,
       run: () => {
-        state.actions.setPreference("maskByDefault", !masked);
-        toast(masked ? "Sensitive values shown" : "Sensitive values hidden");
+        toggleMask();
+        toast(masked ? "Sensitive values shown until Vault locks" : "Sensitive values hidden");
       },
     },
+    ...(isDesktop ? [{ id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, run: () => setShortcutsOpen(true) }] : []),
   ];
   const actionMatches = searching ? actions.filter((action) => matchesLabel(action.label, tokens)) : actions;
   const total = countResults(groups) + reminders.length;
@@ -273,6 +279,7 @@ export function CommandSearch({ className }: { className?: string }) {
           </CommandList>
         </Command>
       </CommandDialog>
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   );
 }

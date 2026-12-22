@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionHeading } from "@/components/common/section-heading";
 import { useState } from "react";
 import {
   Archive,
@@ -158,7 +159,7 @@ export function NoteDetail({
         {note.content && (
           <section className="space-y-1.5">
             <div className="flex min-h-8 items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold tracking-tight">{isLink ? "Why you saved it" : "Text"}</h3>
+              <SectionHeading level={3}>{isLink ? "Why you saved it" : "Text"}</SectionHeading>
               <Button
                 variant="ghost"
                 size="sm"
@@ -178,7 +179,7 @@ export function NoteDetail({
         {checklist.length > 0 && (
           <section className="space-y-1.5">
             <div className="flex min-h-8 items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold tracking-tight">Checklist</h3>
+              <SectionHeading level={3}>Checklist</SectionHeading>
               <p className="font-mono text-xs text-muted-foreground tabular-nums">
                 {progress.done}/{progress.total} done
               </p>
@@ -191,7 +192,7 @@ export function NoteDetail({
 
         {(note.tags.length > 0 || note.category) && (
           <section className="space-y-1.5">
-            <h3 className="flex min-h-8 items-center text-sm font-semibold tracking-tight">{note.category && note.tags.length > 0 ? "Category and tags" : note.category ? "Category" : "Tags"}</h3>
+            <SectionHeading level={3} className="min-h-8">{note.category && note.tags.length > 0 ? "Category and tags" : note.category ? "Category" : "Tags"}</SectionHeading>
             <ul className="flex flex-wrap gap-1.5">
               {note.category && (
                 <li>

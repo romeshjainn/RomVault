@@ -25,7 +25,31 @@ export function fieldControlProps(
   };
 }
 
+export function FieldLabel({ optional, className, children, ...props }: React.ComponentProps<typeof Label> & { optional?: boolean }) {
+  return (
+    <Label className={cn("text-xs font-medium text-muted-foreground", className)} {...props}>
+      {children}
+      {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
+    </Label>
+  );
+}
+
+export function FieldMessage({ id, hint, error }: { id: string; hint?: string; error?: string | null }) {
+  if (error)
+    return (
+      <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+        {error}
+      </p>
+    );
+  return hint ? (
+    <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+      {hint}
+    </p>
+  ) : null;
+}
+
 type FormFieldProps = {
+  group?: boolean;
   id: string;
   label: string;
   optional?: boolean;
@@ -37,25 +61,18 @@ type FormFieldProps = {
   children: React.ReactNode | ((control: FieldControlProps) => React.ReactNode);
 };
 
-export function FormField({ id, label, optional, required, hint, error, describedBy, className, children }: FormFieldProps) {
+export function FormField({ id, label, optional, required, hint, error, describedBy, group, className, children }: FormFieldProps) {
+  const control = fieldControlProps(id, { error, hint, required, describedBy });
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+    <div
+      className={cn("space-y-1.5", className)}
+      {...(group ? { role: "group", "aria-labelledby": `${id}-label`, "aria-describedby": control["aria-describedby"] } : {})}
+    >
+      <FieldLabel id={group ? `${id}-label` : undefined} htmlFor={group ? undefined : id} optional={optional}>
         {label}
-        {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
-      </Label>
-      {typeof children === "function" ? children(fieldControlProps(id, { error, hint, required, describedBy })) : children}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-            {hint}
-          </p>
-        )
-      )}
+      </FieldLabel>
+      {typeof children === "function" ? children(control) : children}
+      <FieldMessage id={id} hint={hint} error={error} />
     </div>
   );
 }

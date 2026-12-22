@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CloudOff, Loader2, LogIn, RotateCw, ShieldAlert, WifiOff } from "lucide-react";
 import type { VaultLoadError } from "@/lib/vault/session-core";
@@ -31,6 +31,19 @@ const CONTENT: Record<VaultLoadError, { icon: typeof WifiOff; title: string; des
   },
 };
 
+async function outageDescription(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/health?deep=1", { cache: "no-store", signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { supabase?: unknown };
+    return body.supabase === "down"
+      ? "Your connection works, but the service that stores your vault isn't answering. Nothing was changed. Try again in a few minutes."
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 type VaultUnavailableProps = {
   error: VaultLoadError;
   onRetry: () => Promise<void>;
@@ -38,7 +51,17 @@ type VaultUnavailableProps = {
 
 export function VaultUnavailable({ error, onRetry }: VaultUnavailableProps) {
   const [pending, setPending] = useState(false);
+  const [outage, setOutage] = useState<string | null>(null);
   const { icon: Icon, title, description } = CONTENT[error];
+
+  useEffect(() => {
+    if (error !== "network") return;
+    let live = true;
+    void outageDescription().then((next) => live && setOutage(next));
+    return () => {
+      live = false;
+    };
+  }, [error]);
 
   async function retry() {
     setPending(true);
@@ -62,7 +85,7 @@ export function VaultUnavailable({ error, onRetry }: VaultUnavailableProps) {
         <h1 id="vault-unavailable-title" className="mt-4 text-xl font-semibold tracking-tight">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>
+        <p className="mt-1 text-sm text-pretty text-muted-foreground">{(error === "network" && outage) || description}</p>
         {error === "signed_out" ? (
           <Button asChild className="mt-6 h-11 w-full md:h-9">
             <Link href="/login">Sign in</Link>

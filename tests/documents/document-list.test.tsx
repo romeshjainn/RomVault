@@ -83,13 +83,12 @@ function titles(scope: ParentNode = container) {
 }
 
 describe("attentionEntries", () => {
-  it("orders expired, due and vehicle renewals by days, then missing-info documents, and skips pinned ones", () => {
+  it("orders expired, due and vehicle renewals by days and leaves out missing-info and pinned documents", () => {
     const entries = attentionEntries(docs(), [vehicleAlert(5)]);
     expect(entries.map((entry) => (entry.kind === "document" ? entry.doc.title : entry.item.title))).toEqual([
       "Expired policy",
       "Creta insurance",
       "Due soon",
-      "No file",
     ]);
   });
 });
@@ -100,9 +99,10 @@ describe("DocumentList", () => {
     const sections = [...container.querySelectorAll("section")].map((section) => section.getAttribute("aria-labelledby"));
     expect(sections.slice(0, 2)).toEqual(["group-pinned", "group-attention"]);
     const attention = container.querySelector('section[aria-labelledby="group-attention"]')!;
-    expect(titles(attention)).toEqual(["Expired policy", "Due soon", "No file"]);
+    expect(titles(attention)).toEqual(["Expired policy", "Due soon"]);
     expect(attention.querySelector("a[href='/vehicle?id=veh']")?.textContent).toContain("Creta insurance");
-    expect(titles()).toEqual(["Pinned ID", "Expired policy", "Due soon", "No file", "Valid insurance"]);
+    expect(titles()).toEqual(["Pinned ID", "Expired policy", "Due soon", "Valid insurance", "No file"]);
+    expect(container.querySelector('[aria-label="Missing information"]')).not.toBeNull();
   });
 
   it("flattens categories for other sorts but keeps pinned on top and sets collapsed", async () => {
@@ -114,9 +114,15 @@ describe("DocumentList", () => {
     expect(container.querySelector('[aria-label="Open set Bills, 2 documents"]')).not.toBeNull();
   });
 
+  it("says how many documents in a closed set are missing info", async () => {
+    await render("grouped", [doc("A", { set: "Bills" }), doc("B", { set: "Bills", files: [] })]);
+    expect(container.textContent).toContain("2 documents in this set · 1 missing info");
+  });
+
   it("renders a plain list without groups when filtered", async () => {
-    await render("plain");
+    await render("plain", docs(), [vehicleAlert(5)]);
     expect(container.querySelectorAll("section")).toHaveLength(0);
     expect(titles()).toHaveLength(5);
+    expect(container.querySelectorAll("[data-slot=vehicle-alert]")).toHaveLength(1);
   });
 });

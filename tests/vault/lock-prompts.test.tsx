@@ -213,7 +213,7 @@ describe("one prompt per lock event", () => {
     expect(text()).not.toContain("Secret app content");
   });
 
-  it("doesn't ask for a fingerprint it would reject after a new recovery key", async () => {
+  it("keeps biometric unlock working after a new recovery key", async () => {
     (await enrolledVault()).dispose();
     await openGate();
     await until(() => text().includes("Secret app content"));
@@ -222,9 +222,34 @@ describe("one prompt per lock event", () => {
     await until(() => state.repo!.calls.update === before + 1);
     await settle();
     await click("Lock it");
-    await until(() => text().includes("Vault is locked"));
+    await until(() => biometric.prompts === 2 && text().includes("Secret app content"));
+  });
+
+  it("says why biometrics is off when the new key wasn't confirmed, and doesn't prompt", async () => {
+    (await enrolledVault()).dispose();
+    await openGate();
+    await until(() => text().includes("Secret app content"));
+    biometric.enroll = async () => {
+      throw new Error("cancelled");
+    };
+    await click("New recovery key");
+    await until(() => state.repo!.calls.update === 1);
+    await settle();
+    await click("Lock it");
+    await until(() => text().includes("Biometric unlock is off"));
     await settle();
     expect(biometric.prompts).toBe(1);
+  });
+
+  it("keeps biometric unlock after a password change on this device", async () => {
+    const core = await enrolledVault();
+    await core.changeMasterPassword(PASSWORD, NEW_PASSWORD);
+    await settle();
+    expect(core.getState().status).toBe("locked");
+    expect(await core.biometricStatus()).toBe("on");
+    await core.unlockWithBiometric();
+    expect(core.getState().status).toBe("unlocked");
+    core.dispose();
   });
 
   it("waits until the app is visible before prompting", async () => {

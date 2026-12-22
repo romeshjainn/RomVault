@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, CloudUpload, CreditCard, History, Landmark, MessageSquareText, PencilLine, Wallet } from "lucide-react";
-import { formatDateTime, plural } from "@/lib/format";
+import { ArrowRight, CloudUpload, Copy, CreditCard, History, Landmark, MessageSquareText, PencilLine, Wallet } from "lucide-react";
+import { formatDate, formatDateTime, formatInr, localDateIso, plural } from "@/lib/format";
+import { useCopy } from "@/lib/use-copy";
+import { useToday } from "@/lib/use-today";
 import type { Transaction, TransactionKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePendingTransactions, useVault, useVaultSync } from "@/lib/vault-store";
@@ -12,6 +14,7 @@ import { FilterChip } from "@/components/common/filter-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { Amount } from "@/components/money/amount";
+import { MoneyFlow } from "@/components/money/money-flow";
 
 type Tab = "manual" | "sms";
 
@@ -57,6 +60,7 @@ function describe(entry: Transaction) {
     return parts.filter(Boolean).join(" · ");
   }
   if (entry.undo) return "Undo";
+  if (entry.idempotencyKey?.startsWith("card-bill:")) return "Card bill";
   if (entry.kind && entry.kind !== "balance") return kindLabel[entry.kind];
   if (entry.source === "edit") return "Edited";
   return modeLabel[entry.mode ?? "set"];
@@ -64,6 +68,15 @@ function describe(entry: Transaction) {
 
 function byNewest(a: Transaction, b: Transaction) {
   return b.at.localeCompare(a.at);
+}
+
+function asText(entries: Transaction[]) {
+  return entries
+    .map((entry) => {
+      const value = entry.source === "sms" ? entry.amount : entry.delta !== undefined ? entry.delta : (entry.amount ?? entry.to);
+      return [formatDateTime(entry.at), entry.title, describe(entry), value === undefined ? "" : formatInr(value)].join("\t");
+    })
+    .join("\n");
 }
 
 type RowProps = { entry: Transaction; show: boolean; pending: boolean };
@@ -115,7 +128,7 @@ function TransactionRow({ entry, show, pending }: RowProps) {
   );
 }
 
-export function TransactionHistory({ show }: { show: boolean }) {
+export function TransactionHistory({ show, targetId }: { show: boolean; targetId?: string }) {
   const { transactions } = useVault();
   const { phase } = useVaultSync();
   const pending = usePendingTransactions();
@@ -123,11 +136,15 @@ export function TransactionHistory({ show }: { show: boolean }) {
   const [limit, setLimit] = useState(PAGE);
   const [kind, setKind] = useState<KindFilter>("all");
 
+  const today = useToday();
+  const { copy } = useCopy();
+  const ofTarget = (entry: Transaction) => !targetId || entry.target.id === targetId;
   const pendingIds = new Set(pending.entries.map((entry) => entry.id));
-  const manual = [...pending.entries, ...transactions.filter((entry) => entry.source !== "sms")].sort(byNewest);
-  const sms = transactions.filter((entry) => entry.source === "sms").sort(byNewest);
+  const manual = [...pending.entries, ...transactions.filter((entry) => entry.source !== "sms")].filter(ofTarget).sort(byNewest);
+  const sms = transactions.filter((entry) => entry.source === "sms" && ofTarget(entry)).sort(byNewest);
   const list = (tab === "manual" ? manual : sms).filter((entry) => inKindFilter(entry, kind));
   const visible = list.slice(0, limit);
+  const days = [...new Set(visible.map((entry) => localDateIso(new Date(entry.at))))];
 
   async function syncRecords() {
     try {
@@ -161,7 +178,7 @@ export function TransactionHistory({ show }: { show: boolean }) {
       {pending.available && (
         <p className="mt-1 text-xs text-muted-foreground" role="status">
           {pending.entries.length
-            ? `${plural(pending.entries.length, "change")} saved on this phone only. Tap Sync Transaction Records to upload.`
+            ? `${plural(pending.entries.length, "change")} saved on this phone only. Tap Sync transaction records to upload.`
             : "Changes you make on this phone stay here until you sync them."}
         </p>
       )}
@@ -171,6 +188,7 @@ export function TransactionHistory({ show }: { show: boolean }) {
         value={tab}
         onValueChange={(next) => {
           setTab(next);
+          setKind("all");
           setLimit(PAGE);
         }}
         options={[
@@ -180,6 +198,9 @@ export function TransactionHistory({ show }: { show: boolean }) {
         className="mt-3 flex w-full sm:w-auto"
       />
 
+      {!targetId && show && <MoneyFlow transactions={transactions} today={today} />}
+
+      {tab === "manual" && (
       <div role="group" aria-label="Filter by type" className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {(Object.keys(kindFilters) as KindFilter[]).map((id) => (
           <FilterChip
@@ -194,6 +215,7 @@ export function TransactionHistory({ show }: { show: boolean }) {
           </FilterChip>
         ))}
       </div>
+      )}
 
       {phase === "loading" ? (
         <div className="mt-3 space-y-3" aria-label="Loading transactions">
@@ -212,11 +234,24 @@ export function TransactionHistory({ show }: { show: boolean }) {
         </div>
       ) : (
         <>
-          <ul className="mt-2 divide-y">
-            {visible.map((entry) => (
-              <TransactionRow key={entry.id} entry={entry} show={show} pending={pendingIds.has(entry.id)} />
-            ))}
-          </ul>
+          {days.map((day) => (
+            <div key={day} className="mt-3">
+              <h3 className="text-xs font-medium text-muted-foreground">{formatDate(day)}</h3>
+              <ul className="divide-y">
+                {visible
+                  .filter((entry) => localDateIso(new Date(entry.at)) === day)
+                  .map((entry) => (
+                    <TransactionRow key={entry.id} entry={entry} show={show} pending={pendingIds.has(entry.id)} />
+                  ))}
+              </ul>
+            </div>
+          ))}
+          {show && (
+            <Button variant="ghost" className="mt-1 h-11 w-full text-muted-foreground md:h-9" onClick={() => copy(asText(list), "Transactions")}>
+              <Copy aria-hidden />
+              Copy as text
+            </Button>
+          )}
           {list.length > visible.length && (
             <Button variant="ghost" className="mt-1 h-11 w-full text-muted-foreground md:h-9" onClick={() => setLimit((value) => value + PAGE)}>
               Show more

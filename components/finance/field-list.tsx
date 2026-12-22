@@ -13,6 +13,17 @@ export type FieldSpec = {
   optional?: boolean;
 };
 
+export function isFilled(field: FieldSpec) {
+  return field.node != null || Boolean(field.value);
+}
+
+export function missingDetailsLabel(fields: FieldSpec[]) {
+  const names = fields.filter((field) => !isFilled(field)).map((field) => field.label.replace(/ \(.*\)$/, ""));
+  if (names.length === 0) return undefined;
+  const shown = names.slice(0, 3).join(", ");
+  return `Add missing details (${shown}${names.length > 3 ? "…" : ""})`;
+}
+
 export function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-12 flex-col justify-center py-2">
@@ -25,7 +36,7 @@ export function FieldRow({ label, children }: { label: string; children: React.R
 type FieldListProps = { fields: FieldSpec[]; columns?: 1 | 2; className?: string };
 
 export function FieldList({ fields, columns = 1, className }: FieldListProps) {
-  const shown = fields.filter((field) => !field.optional || field.node != null || Boolean(field.value));
+  const shown = fields.filter((field) => !field.optional || isFilled(field));
   if (shown.length === 0) return null;
 
   return (

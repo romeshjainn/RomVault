@@ -69,17 +69,41 @@ export function likelySalaryCredit(state: { transactions: Transaction[] }, { acc
     .sort((a, b) => distance(a) - distance(b) || gap(a) - gap(b) || newestFirst(a, b))[0];
 }
 
-export type PfSummary = { balance: number; employee: number; employer: number; contributions: Transaction[]; adjustments: Transaction[] };
+export type BillPaymentQuery = { accountIds: readonly string[]; preferred?: string; amount: number; since: string; today: string };
+
+export function likelyBillPayment(state: { transactions: Transaction[] }, { accountIds, preferred, amount, since, today }: BillPaymentQuery): Transaction | undefined {
+  return state.transactions
+    .filter((entry) => {
+      const day = localDateIso(new Date(entry.at));
+      return (
+        isFreeSms(entry) &&
+        entry.target.collection === "bankAccounts" &&
+        accountIds.includes(entry.target.id) &&
+        entry.direction === "debit" &&
+        entry.amount !== undefined &&
+        toPaise(entry.amount) === toPaise(amount) &&
+        day >= since &&
+        day <= today
+      );
+    })
+    .sort((a, b) => Number(b.target.id === preferred) - Number(a.target.id === preferred) || newestFirst(a, b))[0];
+}
+
+export type PfSummary = { balance: number; employee: number; employer: number; other: number; contributions: Transaction[]; adjustments: Transaction[] };
 
 export function pfSummary(state: { holdings: Holding[]; transactions: Transaction[] }, holdingId: string): PfSummary {
   const own = state.transactions.filter(({ target, kind }) => target.collection === "holdings" && target.id === holdingId && (kind === "pf-contribution" || kind === "pf-adjustment"));
   const active = activeTransactions(own).sort(newestFirst);
   const contributions = active.filter(({ kind }) => kind === "pf-contribution");
   const sum = (part: "employee" | "employer") => contributions.reduce((total, { pf }) => total + toPaise(pf?.[part] ?? 0), 0) / 100;
+  const balance = state.holdings.find(({ id, kind }) => id === holdingId && kind === "pf")?.amount ?? 0;
+  const employee = sum("employee");
+  const employer = sum("employer");
   return {
-    balance: state.holdings.find(({ id, kind }) => id === holdingId && kind === "pf")?.amount ?? 0,
-    employee: sum("employee"),
-    employer: sum("employer"),
+    balance,
+    employee,
+    employer,
+    other: (toPaise(balance) - toPaise(employee) - toPaise(employer)) / 100,
     contributions,
     adjustments: active.filter(({ kind }) => kind === "pf-adjustment"),
   };

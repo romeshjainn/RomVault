@@ -32,7 +32,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode autoVersionCode
         versionName "1.0.${autoVersionCode}"
-        buildConfigField "int", "NATIVE_API", "3"
+        buildConfigField "int", "NATIVE_API", "4"
         buildConfigField "long", "BUILT_AT", "${System.currentTimeMillis()}L"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

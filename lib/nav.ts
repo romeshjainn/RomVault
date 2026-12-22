@@ -102,7 +102,20 @@ export function getNavItem(pathname: string) {
   return allNavItems.find((item) => isActivePath(pathname, item.href));
 }
 
+const NO_ADD_PATHS = ["/settings", "/money/update"];
+
+export function hidesSectionAdd(pathname: string) {
+  return NO_ADD_PATHS.some((href) => matchesPath(pathname, href));
+}
+
+const PAGE_TITLES: Record<string, string> = { "/money/update": "Quick update" };
+
+export function pageTitle(pathname: string) {
+  return PAGE_TITLES[pathname] ?? getNavItem(pathname)?.label ?? "Vault";
+}
+
 export function sectionAddItem(pathname: string): QuickAddItem | undefined {
+  if (hidesSectionAdd(pathname)) return undefined;
   const item = getNavItem(pathname);
   if (!item?.addLabel) return undefined;
   return { label: item.addLabel, href: `${item.href}?new=1`, icon: item.icon, tint: item.tint };

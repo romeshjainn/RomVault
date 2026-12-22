@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDownUp, Plus, Zap } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, Plus, Wallet, Zap } from "lucide-react";
 import type { MoneyCategoryId, MoneyCountable } from "@/lib/types";
 import { formatRelative } from "@/lib/format";
 import {
@@ -15,6 +15,7 @@ import {
   type FinancialSummary,
   type MoneyCategory,
   type SummaryCategoryId,
+  getMoveSources,
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { daysLeftLabel, getOpenBills, summarizeBills } from "@/lib/card-bills";
@@ -23,6 +24,8 @@ import { nextSalary } from "@/lib/finance/selectors";
 import { formatDate } from "@/lib/format";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/common/empty-state";
+import { getDebts } from "@/lib/finance/selectors";
 import { Amount } from "@/components/money/amount";
 import { CATEGORY_META, CategoryOrderList } from "@/components/money/category-order-list";
 import { CibilScoreCard } from "@/components/money/cibil-score-card";
@@ -69,7 +72,7 @@ function summaryTiles(
   };
   return [
     tile("Wallet balance", ["wallets", "cash"], sumMoney([byCategory.wallets, byCategory.cash]), sumMoney([byCategoryCounted.wallets, byCategoryCounted.cash])),
-    salary ? { label: "Salary", value: salary.amount, note: salary.note } : { label: "Salary", note: "Not set up", href: "/notes/dates" },
+    salary ? { label: "Salary in hand", value: salary.amount, note: salary.note } : { label: "Salary", note: "Not set up", href: "/notes/dates" },
     tile("Investments", ["investments"], sumMoney([byCategory.investments, -pf]), sumMoney([byCategory.investments, -pf])),
     tile("PF", ["investments"], pf, pf),
   ].filter((item): item is SummaryTile => item !== undefined);
@@ -93,17 +96,25 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const [show] = useShowAmounts();
   const [reordering, setReordering] = useState(false);
   const editor = useMoneyEditor(startAdding);
-  const { categories, surplus, net, updatedOn, count, hasDues } = getMoneySummary(state);
-  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables, pf, byCategory, byCategoryCounted, excluded } = getFinancialSummary(state);
+  const summary = getMoneySummary(state);
+  const { categories, surplus, net, updatedOn, count, hasDues } = summary;
+  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables, pf, byCategory, byCategoryCounted, excluded } = getFinancialSummary(state, summary);
+  const firstRun = count === 0 && state.debitCards.length === 0 && getDebts(state).length === 0;
+
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id || count === 0) return;
+    scrollToSection(id);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, [count]);
   const today = useToday();
   const bills = getOpenBills(state.creditCards, today);
   const dues = summarizeBills(bills).due;
   const nextBill = bills[0];
   const salary = nextSalary(state, today);
   const cardAmount = dues || outstanding || surplus;
-  const cardState = dues > 0 ? "Due" : outstanding > 0 ? "Owed" : surplus > 0 ? "Extra" : "Nothing to pay";
+  const cardState = dues > 0 ? "Due" : outstanding > 0 ? "Owed" : surplus > 0 ? "Credit balance" : "Nothing to pay";
   const order = resolveMoneyOrder(preferences.moneyOrder);
-  const totals = getMoneyCategoryTotals(state);
   const hasCash = state.holdings.some((holding) => holding.kind === "cash");
 
   const tiles = summaryTiles({ byCategory, byCategoryCounted, excluded, pf }, salary ? { amount: salary.config.amount, note: `Expected ${formatDate(salary.dueOn)}` } : undefined);
@@ -125,13 +136,15 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   };
 
   function renderCategory(id: MoneyCategoryId) {
-    if (id === "money-owed") return <MoneyOwedSection key={id} show={show} />;
+    if (id === "money-owed") return <MoneyOwedSection key={id} show={show} personalDebts={owed} receivables={receivables} />;
     if (id === "pf-investments")
       return (
         <PfInvestmentsSection
           key={id}
           entries={byId("investments").entries}
           show={show}
+          pf={pf}
+          total={byCategory.investments}
           onAddInvestment={() => editor.add(["mutual-fund", "stock"])}
           onEdit={editor.edit}
           onDelete={editor.requestDelete}
@@ -174,6 +187,32 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
       </MoneySection>
     );
   }
+
+  if (firstRun)
+    return (
+      <div className="space-y-4 md:space-y-6">
+        <EmptyState icon={Wallet} title="Add your money" description="Start with a bank account or a credit card to see your total in one place.">
+          <Button className="h-11 md:h-9" onClick={() => editor.add(["bank"])}>
+            Add a bank account
+          </Button>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => editor.add(["credit-card"])}>
+            Add a credit card
+          </Button>
+          <Button variant="outline" className="h-11 md:h-9" asChild>
+            <Link href="/notes/dates">Set up salary</Link>
+          </Button>
+          <Button variant="ghost" className="h-11 md:h-9" onClick={() => editor.add()}>
+            <Plus aria-hidden />
+            Add
+          </Button>
+        </EmptyState>
+        <SmsSyncStatus />
+        {state.transactions.length > 0 && <TransactionHistory show={show} />}
+        <MoneyControls />
+        <CibilScoreCard />
+        {editor.overlays}
+      </div>
+    );
 
   return (
     <div className="space-y-4 md:space-y-6">
@@ -226,12 +265,12 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
               <div className="col-span-2 rounded-xl border bg-card px-3 py-2">
                 <dt className="text-xs text-muted-foreground">Credit cards</dt>
                 <dd className="mt-0.5">
-                  <p className={cn("flex flex-wrap items-baseline gap-x-1.5 text-xl font-semibold wrap-anywhere", (dues > 0 || outstanding > 0) && "text-destructive", cardState === "Extra" && "text-cat-bank")}>
+                  <p className={cn("flex flex-wrap items-baseline gap-x-1.5 text-xl font-semibold wrap-anywhere", (dues > 0 || outstanding > 0) && "text-destructive", cardState === "Credit balance" && "text-cat-bank")}>
                     <span className="text-sm">{cardState}</span>
                     {cardAmount > 0 && <Amount value={cardAmount} show={show} />}
-                    {surplus > 0 && cardState !== "Extra" && (
+                    {surplus > 0 && cardState !== "Credit balance" && (
                       <span className="ml-auto text-sm text-cat-bank">
-                        Extra <Amount value={surplus} show={show} />
+                        Credit balance <Amount value={surplus} show={show} />
                       </span>
                     )}
                   </p>
@@ -304,6 +343,13 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
             <Plus aria-hidden />
             Add
           </Button>
+          {getMoveSources(state).length > 0 && (
+            <Button variant="outline" className="h-11 flex-1 px-4 sm:flex-none md:h-9" onClick={editor.move}>
+              <ArrowLeftRight aria-hidden />
+              Move
+              <span className="sr-only"> money</span>
+            </Button>
+          )}
         </div>
       </section>
 
@@ -312,7 +358,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
       {reordering ? (
         <CategoryOrderList
           order={order}
-          totals={totals}
+          totals={getMoneyCategoryTotals(state)}
           show={show}
           isDefault={sameOrder(order, DEFAULT_MONEY_ORDER)}
           onChange={(next) => actions.setPreference("moneyOrder", next)}

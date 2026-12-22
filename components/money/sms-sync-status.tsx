@@ -9,7 +9,7 @@ import { useSmsSync } from "@/components/money/sms-sync-provider";
 export function SmsSyncStatus() {
   const sms = useSmsSync();
   if (!sms?.permission) return null;
-  const { permission, running, error, last } = sms;
+  const { permission, running, error, last, questions = 0 } = sms;
 
   const detail =
     permission === "denied"
@@ -23,7 +23,7 @@ export function SmsSyncStatus() {
             : "Not synced yet";
 
   return (
-    <section aria-label="Bank SMS sync" className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2 shadow-card md:px-5">
+    <section id="bank-sms" aria-label="Bank SMS sync" className="flex scroll-mt-20 min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2 shadow-card md:px-5">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-current/10 text-cat-bank">
         <MessageSquareText className="size-4" aria-hidden />
       </span>
@@ -32,6 +32,12 @@ export function SmsSyncStatus() {
         <p className="text-xs text-muted-foreground">{detail}</p>
         {error && !running && <p className="text-xs text-destructive">{error}</p>}
       </div>
+      {permission === "granted" && questions > 0 && (
+        <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" disabled={running} onClick={sms.review}>
+          Review {questions}
+          <span className="sr-only"> possible duplicate {questions === 1 ? "payment" : "payments"}</span>
+        </Button>
+      )}
       {permission === "granted" ? (
         <Button
           variant="ghost"

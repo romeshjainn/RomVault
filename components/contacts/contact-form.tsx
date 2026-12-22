@@ -86,7 +86,10 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
     });
   }
 
-  const primaryHint = primary
+  const alreadyPrimary = Boolean(contact?.primary);
+  const primaryHint = alreadyPrimary
+    ? `Your profile uses this ${meta.short}. Make another one primary to change it.`
+    : primary
     ? `Your profile uses the primary ${meta.short}.`
     : currentPrimary
       ? `${currentPrimary.label} is your primary ${meta.short} now.`
@@ -134,7 +137,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
                 setValueLeft(Boolean(value.trim()));
                 if (!validateContact(kind, value)) setValue(formatContactValue(kind, value));
               }}
-              className={cn(inputClass, "font-mono tabular-nums")}
+              className={cn(inputClass, kind === "phone" && "font-mono tabular-nums")}
             />
           )}
         </FormField>
@@ -167,7 +170,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
               {primary && currentPrimary && ` Replaces ${currentPrimary.label}.`}
             </span>
           </span>
-          <Switch id="contact-primary" checked={primary} onCheckedChange={setPrimaryChoice} aria-describedby="contact-primary-hint" />
+          <Switch id="contact-primary" checked={primary} disabled={alreadyPrimary} onCheckedChange={setPrimaryChoice} aria-describedby="contact-primary-hint" />
         </label>
 
         <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">

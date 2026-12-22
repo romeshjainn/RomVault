@@ -100,7 +100,9 @@ export function isItemRef(value: unknown): value is ItemRef {
   return isLinkableCollection(collection) && typeof id === "string" && id.length > 0;
 }
 
-export function refKey(ref: ItemRef) {
+export type RelationOwner = ItemRef | { collection: "reminders"; id: string };
+
+export function refKey(ref: RelationOwner) {
   return `${ref.collection}:${ref.id}`;
 }
 
@@ -126,7 +128,7 @@ export function hasLink(links: unknown, ref: ItemRef) {
   return readLinks(links).some((link) => sameRef(link, ref));
 }
 
-export function addLinks(links: unknown, self: ItemRef, refs: ItemRef[]): ItemRef[] {
+export function addLinks(links: unknown, self: RelationOwner, refs: ItemRef[]): ItemRef[] {
   const next = readLinks(links);
   const seen = new Set(next.map(refKey));
   seen.add(refKey(self));

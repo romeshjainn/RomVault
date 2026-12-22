@@ -66,7 +66,7 @@ export function UploadRow({ entry, variant, onCancel, onRetry, onDismiss, classN
           type="button"
           variant="ghost"
           size="icon"
-          className="size-10 shrink-0 text-muted-foreground md:size-8"
+          className="size-11 shrink-0 text-muted-foreground md:size-8"
           aria-label={`Retry uploading ${entry.name}`}
           onClick={() => onRetry(entry.id)}
         >
@@ -77,7 +77,7 @@ export function UploadRow({ entry, variant, onCancel, onRetry, onDismiss, classN
         type="button"
         variant="ghost"
         size="icon"
-        className="size-10 shrink-0 text-muted-foreground md:size-8"
+        className="size-11 shrink-0 text-muted-foreground md:size-8"
         aria-label={failed ? `Dismiss ${entry.name}` : `Cancel uploading ${entry.name}`}
         onClick={() => (failed ? onDismiss(entry.id) : onCancel(entry.id))}
       >

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ChartPie, ChevronRight, Plus } from "lucide-react";
 import type { Holding } from "@/lib/types";
 import { haptic } from "@/lib/haptics";
-import { entriesTotal, getFinancialSummary, type MoneyEntry } from "@/lib/money";
+import { entriesTotal, type MoneyEntry } from "@/lib/money";
 import { useFinance } from "@/lib/finance/use-finance";
 import type { FinanceResult } from "@/lib/finance/use-finance";
 import { byId } from "@/lib/selectors";
@@ -23,6 +23,8 @@ import { PfForm } from "@/components/money/pf-form";
 type PfInvestmentsSectionProps = {
   entries: MoneyEntry[];
   show: boolean;
+  pf: number;
+  total: number;
   onAddInvestment: () => void;
   onEdit: (entry: MoneyEntry) => void;
   onDelete: (entry: MoneyEntry) => void;
@@ -32,15 +34,13 @@ type Panel = { mode: "detail" | "form" | "contribution" | "adjust" | null; holdi
 
 const isPf = (entry: MoneyEntry) => entry.source.type === "holding" && entry.source.holding.kind === "pf";
 
-export function PfInvestmentsSection({ entries, show, onAddInvestment, onEdit, onDelete }: PfInvestmentsSectionProps) {
-  const state = useVault();
-  const { holdings, actions } = state;
+export function PfInvestmentsSection({ entries, show, pf, total, onAddInvestment, onEdit, onDelete }: PfInvestmentsSectionProps) {
+  const { holdings, actions } = useVault();
   const finance = useFinance();
   const [panel, setPanel] = useState<Panel>({ mode: null, session: 0 });
   const pfHoldings = holdings.filter((holding) => holding.kind === "pf");
   const investments = entries.filter((entry) => !isPf(entry));
   const current = panel.holdingId ? (byId(holdings, panel.holdingId) ?? null) : null;
-  const { pf } = getFinancialSummary(state);
 
   function openPanel(mode: Panel["mode"], holdingId?: string) {
     setPanel((value) => ({ mode, holdingId: holdingId ?? value.holdingId, session: value.session + 1 }));
@@ -86,6 +86,7 @@ export function PfInvestmentsSection({ entries, show, onAddInvestment, onEdit, o
           </h2>
           <CategoryTag type="asset" />
         </span>
+        {(pfHoldings.length > 0 || investments.length > 0) && <Amount value={total} show={show} className="text-sm font-semibold whitespace-nowrap" />}
         <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to PF & investments" onClick={onAddInvestment}>
           <Plus aria-hidden />
         </Button>

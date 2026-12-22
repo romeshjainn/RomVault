@@ -14,6 +14,7 @@ const FILES = [
   "20261211000200_transactions_collection.sql",
   "20261214000100_debts_collection.sql",
   "20261214000200_migration_status.sql",
+  "20261222000100_sign_in_failure_events.sql",
 ];
 
 export function parseMigrationFile(file: string): SchemaMigration | null {

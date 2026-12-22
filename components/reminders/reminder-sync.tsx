@@ -3,16 +3,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { onReminderTap, remindersSupported, syncNotifications } from "@/lib/reminders/native";
-import { CARD_BILL_SOURCE, planCardReminders } from "@/lib/reminders/plan";
+import { CARD_BILL_SOURCE, RENEWAL_SOURCE, planCardReminders, planRenewalReminders } from "@/lib/reminders/plan";
 import { readCardReminders } from "@/lib/reminders/settings";
 import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { useVault, useVaultSync } from "@/lib/vault-store";
 
 const SYNC_DELAY_MS = 400;
+const RENEWAL_CHANNEL = { id: "renewal-reminders", name: "Renewal reminders", description: "Documents and vehicle papers that expire soon" };
 
 export function ReminderSync() {
   const router = useRouter();
-  const { creditCards, preferences } = useVault();
+  const { creditCards, documents, vehicles, preferences } = useVault();
   const { phase, undecryptable, sessionEnded } = useVaultSync();
   const { permission } = useReminderPermission();
   const settings = useMemo(() => readCardReminders(preferences.cardReminders), [preferences.cardReminders]);
@@ -26,6 +27,8 @@ export function ReminderSync() {
       clearTimeout(timer);
       const plan = planCardReminders(creditCards, { settings, showAmounts });
       void syncNotifications({ source: CARD_BILL_SOURCE, ...plan, prune: undecryptable === 0 }).catch(() => undefined);
+      const renewals = planRenewalReminders(documents, vehicles, { hour: settings.hour });
+      void syncNotifications({ source: RENEWAL_SOURCE, ...renewals, prune: undecryptable === 0, channel: RENEWAL_CHANNEL }).catch(() => undefined);
     };
     const timer = setTimeout(sync, SYNC_DELAY_MS);
     flush.current = sync;
@@ -33,7 +36,7 @@ export function ReminderSync() {
       clearTimeout(timer);
       flush.current = () => undefined;
     };
-  }, [ready, creditCards, settings, showAmounts, undecryptable, permission]);
+  }, [ready, creditCards, documents, vehicles, settings, showAmounts, undecryptable, permission]);
 
   useEffect(() => {
     if (!remindersSupported()) return;

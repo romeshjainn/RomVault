@@ -1,27 +1,29 @@
 "use client";
 
-import { CircleCheck, ClipboardCopy, Pencil, Plus, Repeat, Share2, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { CircleCheck, Pencil, Plus, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
 import { endingOf, expiryTextClass, formatDate, formatShortDate } from "@/lib/format";
-import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
+import { billToneClass, getCardBills, isAutopayCheck, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
-import { copyText } from "@/lib/use-copy";
-import { cardDetailsText, creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
+import { creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
 import { amount, annualFeeLabel, nextDateForDay, ordinal } from "@/lib/credit-cards";
 import { accountLabel } from "@/lib/selectors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { BankMark } from "@/components/cards/bank-mark";
+import { cardMenuActions } from "@/components/cards/card-actions";
 import { CardControlsDetails } from "@/components/cards/card-controls-details";
 import { customSection } from "@/components/cards/custom-section";
 import { DetailBlock } from "@/components/cards/detail-block";
+import { useCardNumberField } from "@/components/cards/use-card-number-field";
 import { cardDues, duesWord } from "@/components/credit-cards/card-dues";
 import { CardUsage } from "@/components/credit-cards/card-usage";
-import { AccountDetail, AccountDetailHeader } from "@/components/finance/account-detail";
-import { FieldList } from "@/components/finance/field-list";
-import { ItemActionsMenu } from "@/components/finance/item-actions-menu";
+import { AccountDetail, AccountDetailHeader, EncryptedNote } from "@/components/finance/account-detail";
+import { AddDetailsButton } from "@/components/finance/add-details-button";
+import { FieldList, missingDetailsLabel, type FieldSpec } from "@/components/finance/field-list";
 import { BalanceHistory } from "@/components/money/balance-history";
 
 type CreditCardDetailsProps = {
@@ -29,12 +31,13 @@ type CreditCardDetailsProps = {
   autopayAccount?: BankAccount;
   showAmounts: boolean;
   onEdit: () => void;
+  onAddMissing: (sections: string[]) => void;
   onMarkPaid: (statement?: CardStatement) => void;
   onEditBill: (statement?: CardStatement) => void;
   onDelete: () => void;
 };
 
-export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, onMarkPaid, onEditBill, onDelete }: CreditCardDetailsProps) {
+export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, onAddMissing, onMarkPaid, onEditBill, onDelete }: CreditCardDetailsProps) {
   const today = useToday();
   const face = creditCardFace(card);
   const expiry = getCardExpiry(card.expiry);
@@ -42,15 +45,24 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
   const dues = cardDues(card, today);
   const statements = statementsOf(card);
   const history = card.balanceHistory ?? [];
-  const summary = cardDetailsText(face, card.nickname);
-
-  async function share() {
-    if (navigator.share) {
-      await navigator.share({ title: card.nickname, text: summary }).catch(() => undefined);
-      return;
-    }
-    await copyText(summary, "Card summary");
-  }
+  const [notYet, setNotYet] = useState<readonly string[]>([]);
+  const number = useCardNumberField("creditCards", card);
+  const holder: FieldSpec = { id: "holder", label: "Cardholder name", value: card.holder, optional: true };
+  const information: FieldSpec[] = [
+    { id: "network", label: "Network", value: card.network && networkLabels[card.network], copyable: false, optional: true },
+    { id: "tier", label: "Card type", value: card.tier, copyable: false, optional: true },
+    { id: "expiry", label: "Expiry", value: card.expiry, mono: true, copyable: false, optional: true },
+    {
+      id: "statement",
+      label: "Statement date",
+      value: card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatShortDate(nextDateForDay(card.statementDay))}`,
+      copyable: false,
+      optional: true,
+    },
+    { id: "due", label: "Payment due", value: card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} of the month`, copyable: false, optional: true },
+    { id: "fee", label: "Annual fee", value: annualFeeLabel(card.annualFee), copyable: false, optional: true },
+  ];
+  const missingLabel = missingDetailsLabel([number, holder, ...information]);
 
   return (
     <AccountDetail
@@ -68,22 +80,11 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
               </Badge>
             )
           }
-          subtitle={[face.bankName, card.network && networkLabels[card.network]].filter(Boolean).join(" · ") + endingOf(card.number, " •••• ")}
-          actions={
-            <div className="flex shrink-0">
-              <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-foreground md:size-9" aria-label={`Edit ${card.nickname}`} onClick={onEdit}>
-                <Pencil aria-hidden />
-              </Button>
-              <ItemActionsMenu
-                label={`More actions for ${card.nickname}`}
-                actions={[
-                  { id: "copy", label: "Copy summary", icon: ClipboardCopy, onSelect: () => copyText(summary, "Card summary") },
-                  { id: "share", label: "Share summary", icon: Share2, onSelect: share },
-                  { id: "delete", label: "Delete card", icon: Trash2, onSelect: onDelete, destructive: true },
-                ]}
-              />
-            </div>
-          }
+          subtitle={[...new Set([face.bankName, card.network && networkLabels[card.network]])].filter(Boolean).join(" · ") + endingOf(card.number, " •••• ")}
+          editLabel={`Edit ${card.nickname}`}
+          onEdit={onEdit}
+          menuLabel={`More actions for ${card.nickname}`}
+          menuActions={cardMenuActions(face, card.nickname, onDelete)}
         />
       }
       sections={[
@@ -96,6 +97,7 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                 {bills.map((bill) => {
                   const open = isOpenBill(bill);
                   const { statement } = bill;
+                  const asks = isAutopayCheck(bill) && !notYet.includes(bill.key);
                   const primary = (open && statement) || (bill.tone === "idle" && card.outstanding > 0);
                   return (
                     <li key={bill.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -108,15 +110,20 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                         <p className={cn("mt-0.5 flex items-center gap-1 text-sm font-medium", billToneClass[bill.tone])}>
                           {bill.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
                           {bill.tone === "paid" && <CircleCheck className="size-3.5" aria-hidden />}
-                          {bill.dueDate ? `${bill.label}, ${formatShortDate(bill.dueDate)}` : bill.label}
+                          {isAutopayCheck(bill) ? (asks ? bill.label : `Autopay not confirmed, due ${formatShortDate(bill.dueDate!)}`) : bill.dueDate ? `${bill.label}, ${formatShortDate(bill.dueDate)}` : bill.label}
                         </p>
                         {bill.carried && <p className="mt-0.5 text-xs text-destructive">{formatShortDate(bill.carried.statementDate)} bill not paid</p>}
                       </div>
-                      <div className={cn("flex gap-2", primary && "max-sm:w-full")}>
+                      <div className={cn("flex flex-wrap gap-2", primary && "max-sm:w-full")}>
                         {open && statement && (
                           <Button className="h-11 px-3 max-sm:flex-1 md:h-9" onClick={() => onMarkPaid(statement)}>
                             <CircleCheck aria-hidden />
-                            Mark paid
+                            {asks ? "Yes, paid" : "Mark paid"}
+                          </Button>
+                        )}
+                        {asks && (
+                          <Button variant="ghost" className="h-11 px-3 md:h-9" onClick={() => setNotYet((current) => [...current, bill.key])}>
+                            Not yet
                           </Button>
                         )}
                         {bill.tone === "idle" && card.outstanding > 0 && (
@@ -150,31 +157,18 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                 </p>
               )}
               <CardUsage card={card} show={showAmounts} />
-              <p className="text-xs text-muted-foreground">Tap the card to see its number, CVV and PIN</p>
             </div>
           ),
         },
         {
           id: "information",
           title: "Card information",
-          fields: [{ id: "holder", label: "Cardholder name", value: card.holder }],
+          fields: [number, holder],
           children: (
-            <FieldList
-              columns={2}
-              fields={[
-                { id: "network", label: "Network", value: card.network && networkLabels[card.network], copyable: false },
-                { id: "tier", label: "Card type", value: card.tier, copyable: false },
-                { id: "expiry", label: "Expiry", value: card.expiry, mono: true, copyable: false, optional: true },
-                {
-                  id: "statement",
-                  label: "Statement date",
-                  value: card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatShortDate(nextDateForDay(card.statementDay))}`,
-                  copyable: false,
-                },
-                { id: "due", label: "Payment due", value: card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} of the month`, copyable: false },
-                { id: "fee", label: "Annual fee", value: annualFeeLabel(card.annualFee), copyable: false },
-              ]}
-            />
+            <>
+              <FieldList columns={2} fields={information} />
+              {missingLabel && <AddDetailsButton label={missingLabel} onClick={() => onAddMissing(["card", "benefits"])} />}
+            </>
           ),
         },
         customSection(card.customFields, onEdit),
@@ -184,7 +178,7 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
           children: (
             <div className="space-y-4">
               <DetailBlock title="Controls and limits">
-                <CardControlsDetails card={card} />
+                <CardControlsDetails card={card} onAdd={() => onAddMissing(["controls"])} />
               </DetailBlock>
               {statements.length > 0 && (
                 <DetailBlock title="Bill history" meta={statements.length}>
@@ -228,7 +222,12 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
           ),
         },
       ]}
-      footer={<RelatedItemsSection hideImplicit={["bankAccounts"]} item={{ collection: "creditCards", id: card.id }} title="Related items" className="px-4 py-4 md:px-5" />}
+      footer={
+        <>
+          <RelatedItemsSection hideImplicit={["bankAccounts"]} item={{ collection: "creditCards", id: card.id }} title="Related items" className="px-4 py-4 md:px-5" />
+          <EncryptedNote />
+        </>
+      }
     />
   );
 }

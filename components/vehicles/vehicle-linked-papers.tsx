@@ -10,8 +10,7 @@ import { readLinks } from "@/lib/relations";
 import { getLicence } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { renewalToneStyles } from "@/lib/vehicles";
-import { DocumentDetailSheet } from "@/components/documents/document-detail-sheet";
-import { useDownloadFiles } from "@/components/files/use-download-files";
+import { VehiclePaperSheet } from "@/components/vehicles/vehicle-paper-sheet";
 
 export function vehicleLinkedDocuments(vehicle: Pick<Vehicle, "links">, documents: VaultDocument[]) {
   const ids = readLinks(vehicle.links)
@@ -22,7 +21,6 @@ export function vehicleLinkedDocuments(vehicle: Pick<Vehicle, "links">, document
 
 export function VehicleLinkedPapers({ vehicle }: { vehicle: Vehicle }) {
   const vault = useVault();
-  const downloadFiles = useDownloadFiles();
   const [openId, setOpenId] = useState<string>();
   const licence = getLicence(vault);
   const linked = vehicleLinkedDocuments(vehicle, vault.documents).filter((doc) => doc.id !== licence?.id);
@@ -63,12 +61,7 @@ export function VehicleLinkedPapers({ vehicle }: { vehicle: Vehicle }) {
           </li>
         );
       })}
-      <DocumentDetailSheet
-        document={current ?? null}
-        open={Boolean(current)}
-        onOpenChange={(isOpen) => !isOpen && setOpenId(undefined)}
-        onDownload={() => current && void downloadFiles(current.files)}
-      />
+      <VehiclePaperSheet document={current ?? null} open={Boolean(current)} onOpenChange={(isOpen) => !isOpen && setOpenId(undefined)} />
     </>
   );
 }

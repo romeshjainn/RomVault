@@ -18,7 +18,7 @@ export function TopBar() {
           </Button>
         </MobileNavSheet>
 
-        <PageTitle className="min-w-0 shrink-0 md:w-40 lg:w-56" />
+        <PageTitle className="min-w-0 shrink-0 md:max-w-48 lg:w-56 lg:max-w-none" />
 
         <div className="flex min-w-0 flex-1 justify-end md:justify-center">
           <CommandSearch className="md:w-full md:max-w-md" />

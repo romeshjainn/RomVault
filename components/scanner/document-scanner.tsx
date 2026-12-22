@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Camera, Check, Crop, ImagePlus, Loader2, Plus, R
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { DocumentTypeId, VaultDocument } from "@/lib/types";
-import { documentTypes } from "@/lib/document-types";
+import { documentTypes, sortDocuments } from "@/lib/document-types";
 import { formatDate, newId, nowIso, plural, todayIso } from "@/lib/format";
 import { buildPdf } from "@/lib/pdf/to-jpeg";
 import { useVault } from "@/lib/vault-store";
@@ -431,7 +431,7 @@ function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: s
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="new">New document</SelectItem>
-                    {documents.map((doc) => (
+                    {sortDocuments(documents, "name").map((doc) => (
                       <SelectItem key={doc.id} value={doc.id}>
                         {doc.title}
                       </SelectItem>

@@ -54,7 +54,7 @@ export function SharePasswordForm({ pending, error, onSubmit }: SharePasswordFor
           />
         </FormField>
         <Button type="submit" className="h-11 w-full md:h-9" disabled={pending || password.length === 0}>
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {pending ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : null}
           {pending ? "Checking…" : "Open documents"}
         </Button>
       </form>

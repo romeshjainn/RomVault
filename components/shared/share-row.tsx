@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
+import { plural } from "@/lib/format";
 import { shareHeading, shareRecipient } from "@/lib/shares";
 import { CopyLinkButton } from "@/components/shared/copy-link-button";
 import { ShareStatusBadge } from "@/components/shared/share-status-badge";
@@ -33,7 +34,12 @@ export function ShareRow({ view, documents, now, onOpen }: ShareRowProps) {
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-sm font-medium", !active && "text-muted-foreground")}>{title}</p>
-          <p className="truncate text-xs text-muted-foreground">{shareRecipient(share.link)}</p>
+          <p className="flex gap-1 text-xs text-muted-foreground">
+            <span className="truncate">{shareRecipient(share.link)}</span>
+            <span className="shrink-0 tabular-nums">
+              · {view.meta.maxViews === null ? plural(share.link.views, "view") : `${share.link.views}/${view.meta.maxViews} views`}
+            </span>
+          </p>
           <ShareStatusBadge view={view} now={now} className="mt-1.5 sm:hidden" />
         </div>
         <ShareStatusBadge view={view} now={now} className="hidden shrink-0 sm:inline-flex" />

@@ -1,4 +1,5 @@
-import { toPaise, undoBankBalance, undoHoldingAmount, withPostedBalance } from "@/lib/balances";
+import { toPaise, undoBankBalance, undoHoldingAmount, undoOutstanding, withOutstanding, withPostedBalance } from "@/lib/balances";
+import { billDebitKey, isOpenStatement, markStatementPaid, outstandingAfterPayment, statementPaymentId } from "@/lib/card-bills";
 import { lastStatementDate, nextDateForDay, nextStatementDate } from "@/lib/credit-cards";
 import { daysUntil, formatDate, formatInr, localDateIso } from "@/lib/format";
 import { acceptsSms, activeTransactions, smsCandidates, surelySame, transactionIdFor, undoIdOf, type SameAnswer, type SmsLeg } from "@/lib/finance/history";
@@ -6,10 +7,10 @@ import { balanceQuestion, isReplacedByEdit, type BalanceFact } from "@/lib/finan
 import { getDebts } from "@/lib/finance/selectors";
 import { CASH_ID, newCashEntry } from "@/lib/money";
 import { byId } from "@/lib/selectors";
-import { amountOf, titleOf, withAmount } from "@/lib/transactions/balance";
+import { amountOf, planMoneySave, titleOf, withAmount } from "@/lib/transactions/balance";
 import { isIsoDate } from "@/lib/validation/date";
 import { MONEY_MAX } from "@/lib/validation/money";
-import type { BankAccount, Debt, Holding, Preferences, Reminder, Transaction, TransactionKind } from "@/lib/types";
+import type { BankAccount, CreditCard, Debt, Holding, Preferences, Reminder, Transaction, TransactionKind } from "@/lib/types";
 import type { CommitSave } from "@/lib/vault-store-core";
 
 export type FinanceState = {
@@ -18,6 +19,7 @@ export type FinanceState = {
   transactions: Transaction[];
   reminders: Reminder[];
   debts: Debt[];
+  creditCards?: CreditCard[];
   preferences?: Pick<Preferences, "moneyOwed" | "migrationsApplied">;
 };
 
@@ -27,6 +29,7 @@ export type PfContributionInput = { holdingId: string; on: string; pf: PfAmounts
 export type PfAdjustmentInput = { holdingId: string; balance: number; on: string; note?: string };
 export type SettleInput = { debtId: string; amount: number; on: string; accountId?: string } & SameAnswer;
 export type TransferInput = { fromAccountId: string; toAccountId: string; amount: number; on: string; note?: string } & SameAnswer;
+export type CardBillInput = { cardId: string; statementId: string; accountId: string; on: string } & SameAnswer;
 
 export type PlanContext = { now: Date; device: Transaction["device"] };
 
@@ -40,6 +43,7 @@ export type Receipt = {
   reminder?: { id: string; from: string; to: string };
   settled?: { debtId: string; amount: number };
   savedDebt?: { before?: Debt; after: Debt };
+  bill?: { before: CreditCard; after: CreditCard; entryId?: string };
 };
 
 export type FinancePlan = { ok: true; duplicate: boolean; saves: CommitSave[]; receipt: Receipt } | { ok: false; reason: string; match?: Transaction; statement?: BalanceFact };
@@ -378,6 +382,65 @@ export function planTransfer(state: FinanceState, { fromAccountId, toAccountId, 
   });
 }
 
+function freeId(transactions: readonly Transaction[], key: string) {
+  const ids = new Set(transactions.map(({ id }) => id));
+  let attempt = 1;
+  while (ids.has(transactionIdFor(attempt === 1 ? key : `${key}:${attempt}`))) attempt++;
+  return transactionIdFor(attempt === 1 ? key : `${key}:${attempt}`);
+}
+
+function cardSaves(before: CreditCard, after: CreditCard, id: string, { now, device }: PlanContext): { item: CreditCard; entry: Transaction | null; saves: CommitSave[] } {
+  const { save, entry } = planMoneySave({ collection: "creditCards", item: after, base: before, shown: before, native: false, id, at: now.toISOString() });
+  const item = save ?? after;
+  return { item, entry, saves: [{ key: "creditCards", item }, ...(entry ? [{ key: "transactions" as const, item: { ...entry, device } }] : [])] };
+}
+
+export function planPayCardBill(state: FinanceState, { cardId, statementId, accountId, on, ...answer }: CardBillInput, context: PlanContext): FinancePlan {
+  return planned(() => {
+    const card = byId(state.creditCards ?? [], cardId);
+    const statement = card?.statements?.find(({ id }) => id === statementId);
+    if (!card || !statement) refuse("This bill no longer exists.");
+    if (!isOpenStatement(statement)) return duplicateOf();
+    checkDate(on, context.now);
+    if (on < statement.statementDate) refuse("The payment date can't be before the bill date.");
+    const paise = paiseOf(statement.amount);
+    const account = byId(state.bankAccounts, accountId);
+    if (!account) refuse("That account no longer exists. Choose another one.");
+
+    const debit = post(
+      state,
+      { place: { collection: "bankAccounts", item: account }, paise: -paise, key: billDebitKey(cardId, statementId), kind: "repay", on, extra: { counterparty: card.nickname }, answer },
+      context
+    );
+    const paid = markStatementPaid(card, statementId, on, debit ? accountId : undefined);
+    const next = withOutstanding(paid, outstandingAfterPayment(card, statement.amount, state.transactions), context.now.toISOString());
+    const { item, entry, saves } = cardSaves(card, next, freeId(state.transactions, statementPaymentId(cardId, statementId)), context);
+    return combine(debit ? [debit] : [], saves, { bill: { before: card, after: item, ...(entry ? { entryId: entry.id } : {}) } });
+  });
+}
+
+function undoBill(state: FinanceState, { before, after, entryId }: NonNullable<Receipt["bill"]>, context: PlanContext): CommitSave[] {
+  const current = byId(state.creditCards ?? [], before.id);
+  if (!current) return [];
+  const active = entryId !== undefined && activeTransactions(state.transactions).some(({ id }) => id === entryId);
+  const untouched = toPaise(current.outstanding) === toPaise(after.outstanding) && current.balanceUpdatedOn === after.balanceUpdatedOn && current.balanceHistory?.[0]?.at === after.balanceHistory?.[0]?.at;
+  let next = current;
+  if (active && untouched) next = undoOutstanding(current, before);
+  else if (active) {
+    const owed = (toPaise(current.outstanding) + toPaise(before.outstanding) - toPaise(after.outstanding)) / 100;
+    next = { ...withOutstanding(current, owed, context.now.toISOString()), balanceUpdatedOn: current.balanceUpdatedOn };
+  }
+  const statements = current.statements?.map((statement) => {
+    const [old, paid] = [before, after].map((card) => card.statements?.find(({ id }) => id === statement.id));
+    if (!old || old.paidOn || !paid?.paidOn || statement.paidOn !== paid.paidOn) return statement;
+    const open = { ...statement };
+    delete open.paidOn;
+    delete open.paidFromAccountId;
+    return open;
+  });
+  return cardSaves(current, { ...next, statements }, undoIdOf(entryId ?? before.id), context).saves;
+}
+
 function undoPlace(state: FinanceState, entry: Transaction, touched: Touched | undefined, at: string): { from: number; place: MoneyPlace } | null {
   const { target, delta } = entry;
   if (target.collection === "creditCards" || delta === undefined) return null;
@@ -393,7 +456,8 @@ function undoPlace(state: FinanceState, entry: Transaction, touched: Touched | u
   return { from, place: withPlaceAmount(place, toPaise(from) - toPaise(delta), at) };
 }
 
-export function planUndo(state: FinanceState, receipt: Receipt, { now, device }: PlanContext): CommitSave[] {
+export function planUndo(state: FinanceState, receipt: Receipt, context: PlanContext): CommitSave[] {
+  const { now, device } = context;
   const at = now.toISOString();
   const active = new Map(activeTransactions(state.transactions).map((entry) => [entry.id, entry]));
   const posted = receipt.posted.flatMap((id) => active.get(id) ?? []);
@@ -432,6 +496,7 @@ export function planUndo(state: FinanceState, receipt: Receipt, { now, device }:
       saves.push({ key: "debts", item: { ...open, amount: (pending + toPaise(receipt.settled.amount)) / 100, updatedAt: at } });
     }
   }
+  if (receipt.bill) saves.push(...undoBill(state, receipt.bill, context));
   const saved = receipt.savedDebt;
   if (saved?.before && byId(state.debts, saved.after.id)?.updatedAt === saved.after.updatedAt) saves.push({ key: "debts", item: { ...saved.before, updatedAt: at } });
   return saves;

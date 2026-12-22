@@ -5,12 +5,15 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
 import org.json.JSONObject;
 
 public abstract class VaultWidget extends AppWidgetProvider {
+
+    private static final long STALE_MS = 7L * 24 * 60 * 60 * 1000;
 
     abstract String kind();
 
@@ -58,7 +61,7 @@ public abstract class VaultWidget extends AppWidgetProvider {
             show(views, R.id.widget_detail, last4.isEmpty() ? bank : bank + " ·· " + last4);
             show(views, R.id.widget_amount, amount(context, item, card));
             show(views, R.id.widget_due, card ? due(context, item) : "");
-            show(views, R.id.widget_updated, updated == null ? "" : context.getString(R.string.widget_updated, updated));
+            show(views, R.id.widget_updated, stale(snapshot) ? context.getString(R.string.widget_stale) : updated == null ? "" : context.getString(R.string.widget_updated, updated));
         } else {
             show(views, R.id.widget_label, context.getString(R.string.app_name));
             show(views, R.id.widget_detail, context.getString(message(store, snapshot, card)));
@@ -70,11 +73,26 @@ public abstract class VaultWidget extends AppWidgetProvider {
         Intent intent = new Intent(context, snapshot != null && item == null ? WidgetConfigureActivity.class : MainActivity.class);
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (item != null) intent.setAction(Intent.ACTION_VIEW).setData(itemUri(card, item.optString("id")));
         views.setOnClickPendingIntent(
             android.R.id.background,
             PendingIntent.getActivity(context, widgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
         );
         return views;
+    }
+
+    private static Uri itemUri(boolean card, String id) {
+        return new Uri.Builder()
+            .scheme("vault")
+            .authority("widget")
+            .appendPath(card ? "credit-cards" : "bank-accounts")
+            .appendQueryParameter("id", id)
+            .build();
+    }
+
+    private static boolean stale(JSONObject snapshot) {
+        long at = snapshot == null ? 0 : snapshot.optLong(WidgetStore.AT);
+        return at > 0 && System.currentTimeMillis() - at > STALE_MS;
     }
 
     private static int message(WidgetStore store, JSONObject snapshot, boolean card) {

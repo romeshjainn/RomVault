@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatInr, newId, nowIso, todayIso } from "@/lib/format";
 import { ALERT_OPTIONS, nextRepeatDate } from "@/lib/important-dates";
 import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation";
+import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -39,6 +40,7 @@ type SalaryFormProps = { reminder?: Reminder; onSave: (reminder: Reminder, newPf
 
 function SalaryFields({ reminder, onSave }: SalaryFormProps) {
   const { bankAccounts, holdings } = useVault();
+  const { supported } = useReminderPermission();
   const pfHoldings = holdings.filter((holding) => holding.kind === "pf");
   const config = reminder?.salary;
   const [amount, setAmount] = useState(moneyToInput(config && Math.round((config.amount + (config.pf?.employee ?? 0)) * 100) / 100));
@@ -249,9 +251,11 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
             <Label htmlFor="salary-notify" className="text-sm font-medium">
               Remind me
             </Label>
-            <p className="text-xs text-muted-foreground">At 9:00 am</p>
+            <p id="salary-notify-hint" className="text-xs text-muted-foreground">
+              {supported ? "At 9:00 am" : "At 9:00 am. Alerts arrive on the Vault Android app."}
+            </p>
           </div>
-          <Switch id="salary-notify" checked={notify} onCheckedChange={setNotify} />
+          <Switch id="salary-notify" aria-describedby="salary-notify-hint" checked={notify} onCheckedChange={setNotify} />
         </div>
         {notify && (
           <div role="group" aria-label="When to alert you" className="flex flex-wrap gap-2">

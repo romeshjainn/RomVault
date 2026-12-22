@@ -17,6 +17,7 @@ import {
   titleFromFileName,
   validateDocumentField,
 } from "@/lib/document-types";
+import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { EXPIRY_WINDOW_DAYS, expiryToneClass, newId, nowIso, plural, todayIso } from "@/lib/format";
 import {
   isIsoDate,
@@ -67,7 +68,7 @@ type Errors = Record<string, ValidationError | undefined>;
 const DEFAULT_REMINDER = "default";
 const numberClass = "h-12 font-mono text-base tracking-wider tabular-nums md:h-10";
 
-const MORE_KEYS = ["holder", "issuer", "issuedOn", "tags"];
+const MORE_KEYS = ["holder", "issuer", "issuedOn", "tags", "set"];
 
 export function DocumentForm({ id, document, holder, tagSuggestions = [], template, onSubmit }: DocumentFormProps) {
   const details = usePersonalDetails();
@@ -83,6 +84,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
   const [issuer, setIssuer] = useState(start?.issuer ?? "");
   const [issuedOn, setIssuedOn] = useState(document?.issuedOn ?? "");
   const [expiresOn, setExpiresOn] = useState(document?.expiresOn ?? "");
+  const { supported: notifies } = useReminderPermission();
   const [reminder, setReminder] = useState(
     typeof document?.reminderDays === "number" ? String(document.reminderDays) : DEFAULT_REMINDER
   );
@@ -97,7 +99,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
   const [uploading, setUploading] = useState(false);
   useReportBusy(uploading ? "Uploading…" : null);
   const [errors, setErrors] = useState<Errors>({});
-  const [sections, setSections] = useState<string[]>([]);
+  const [sections, setSections] = useState<string[]>(() => (set || linkedIds.length > 0 ? ["more"] : []));
   const [fileTitle, setFileTitle] = useState("");
   const [focusTick, setFocusTick] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -481,7 +483,11 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
           </FormField>
         )}
         {showExpiry && expiresOn && (
-          <FormField id={`${id}-reminder`} label="Remind me">
+          <FormField
+            id={`${id}-reminder`}
+            label="Show as due soon"
+            hint={notifies ? "With notifications allowed, you're alerted then and on the expiry date" : "Alerts are sent only by the Android app"}
+          >
             {(control) => (
               <Select value={reminder} onValueChange={setReminder}>
                 <SelectTrigger {...control} className={triggerClass}>
@@ -513,42 +519,6 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
           </p>
         )}
       </div>
-
-      <FormField
-        id={`${id}-set`}
-        label="Set"
-        optional
-        hint="Keeps documents together, like all marksheets of one course."
-        error={errors.set}
-      >
-        {(control) => (
-          <>
-            <Input
-              {...control}
-              value={set}
-              list={`${id}-sets`}
-              placeholder="e.g. B.Tech marksheets"
-              autoComplete="off"
-              maxLength={DOCUMENT_LIMITS.set + 10}
-              onBlur={() => checkField("set", set)}
-              onChange={(event) => {
-                setSet(event.target.value);
-                clearError("set");
-              }}
-              className={inputClass}
-            />
-            <datalist id={`${id}-sets`}>
-              {allDocumentSets(documents).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          </>
-        )}
-      </FormField>
-
-      {documents.some((item) => item.id !== document?.id) && (
-        <DocumentLinksField documents={documents.filter((item) => item.id !== document?.id)} linkedIds={linkedIds} onChange={setLinkedIds} />
-      )}
 
       <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
         <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal}>
@@ -601,6 +571,43 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
                 />
               )}
             </FormField>
+            <FormField
+              id={`${id}-set`}
+              label="Set"
+              optional
+              hint="Keeps documents together, like all marksheets of one course."
+              error={errors.set}
+              className="sm:col-span-2"
+            >
+              {(control) => (
+                <>
+                  <Input
+                    {...control}
+                    value={set}
+                    list={`${id}-sets`}
+                    placeholder="e.g. B.Tech marksheets"
+                    autoComplete="off"
+                    maxLength={DOCUMENT_LIMITS.set + 10}
+                    onBlur={() => checkField("set", set)}
+                    onChange={(event) => {
+                      setSet(event.target.value);
+                      clearError("set");
+                    }}
+                    className={inputClass}
+                  />
+                  <datalist id={`${id}-sets`}>
+                    {allDocumentSets(documents).map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </FormField>
+            {documents.some((item) => item.id !== document?.id) && (
+              <div className="sm:col-span-2">
+                <DocumentLinksField documents={documents.filter((item) => item.id !== document?.id)} linkedIds={linkedIds} onChange={setLinkedIds} />
+              </div>
+            )}
             <div className="sm:col-span-2">
               <DocumentTagsInput
                 id={`${id}-tags`}

@@ -22,8 +22,8 @@ export default function ImportantDatesLoading() {
           <Skeleton className="h-4 w-20" />
           <div className="divide-y rounded-xl border bg-card shadow-card">
             {Array.from({ length: rows }, (_, row) => (
-              <div key={row} className="flex min-h-15 items-center gap-3 px-3.5">
-                <Skeleton className="size-5 rounded-full" />
+              <div key={row} className="flex min-h-15 items-center gap-3 px-3">
+                <Skeleton className="size-9 rounded-lg" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-3.5 w-2/5" />
                   <Skeleton className="h-3 w-24" />

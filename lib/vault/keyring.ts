@@ -62,6 +62,8 @@ export function parseKeyringRecord(value: unknown): KeyringRecord {
 type KeyringRow = Database["public"]["Tables"]["vault_keyring"]["Row"];
 type PostgrestLikeError = { code?: string | null } | null;
 
+export const KEYRING_TIMEOUT_MS = 8_000;
+
 const KEYRING_COLUMNS = "kdf, wrapped_key, wrapped_key_recovery, key_version, unlock_epoch, updated_at";
 
 function fromRow(
@@ -93,10 +95,18 @@ async function attempt<T>(run: () => PromiseLike<T>): Promise<T> {
   }
 }
 
+async function attemptInTime<T>(run: () => PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new VaultSessionError("network")), KEYRING_TIMEOUT_MS);
+  });
+  return Promise.race([attempt(run), slow]).finally(() => clearTimeout(timer));
+}
+
 export function createSupabaseKeyringRepo(supabase: SupabaseClient<Database>): KeyringRepo {
   return {
     async load(userId) {
-      const { data, error } = await attempt(() =>
+      const { data, error } = await attemptInTime(() =>
         supabase.from("vault_keyring").select(KEYRING_COLUMNS).eq("user_id", userId).maybeSingle(),
       );
       if (error) throw mapKeyringError(error);
@@ -136,7 +146,7 @@ export function createSupabaseKeyringRepo(supabase: SupabaseClient<Database>): K
       return fromRow(data[0]);
     },
     async isSessionActive() {
-      const { data, error } = await attempt(() => supabase.rpc("vault_session_active"));
+      const { data, error } = await attemptInTime(() => supabase.rpc("vault_session_active"));
       if (error) throw mapKeyringError(error);
       return data === true;
     },

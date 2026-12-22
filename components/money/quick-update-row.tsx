@@ -3,11 +3,14 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, Undo2 } from "lucide-react";
-import { sameAmount } from "@/lib/balances";
+import { confirmBalance, sameAmount } from "@/lib/balances";
+import { byId } from "@/lib/selectors";
+import { useVault } from "@/lib/vault-store";
 import { CREDIT_LIMIT_MAX } from "@/lib/credit-cards";
 import { useFinance } from "@/lib/finance/use-finance";
-import { formatRelative, todayIso } from "@/lib/format";
+import { formatRelative, localDateIso, todayIso } from "@/lib/format";
 import type { MoneyEntry } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { Amount } from "@/components/money/amount";
 import { BalanceInput } from "@/components/money/balance-input";
 import { EntryMeta } from "@/components/money/entry-meta";
@@ -18,12 +21,29 @@ type QuickUpdateRowProps = { entry: MoneyEntry; show: boolean; onEnter: (input: 
 export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
   const { setBalance, restore } = useUpdateBalance();
   const finance = useFinance();
+  const { bankAccounts, holdings, creditCards, actions } = useVault();
   const pfUndos = useRef<(() => void)[]>([]);
   const [before, setBefore] = useState<MoneyEntry | undefined>();
   const changed = before !== undefined && !sameAmount(before.amount, entry.amount);
   const canUndo = changed && before.amount !== undefined;
   const metaId = `quick-${entry.id}-meta`;
   const isPf = entry.source.type === "holding" && entry.source.holding.kind === "pf";
+
+  const staleSince = entry.amount !== undefined && entry.updatedOn && localDateIso(new Date(entry.updatedOn)) !== todayIso() ? entry.updatedOn : undefined;
+
+  function confirmCurrent() {
+    const { source } = entry;
+    if (source.type === "bank") {
+      const current = byId(bankAccounts, source.account.id);
+      if (current) actions.save("bankAccounts", confirmBalance(current));
+    } else if (source.type === "card") {
+      const current = byId(creditCards, source.card.id);
+      if (current) actions.save("creditCards", confirmBalance(current));
+    } else {
+      const current = byId(holdings, source.holding.id);
+      if (current) actions.save("holdings", confirmBalance(current));
+    }
+  }
 
   async function adjustPf(balance: number) {
     const result = await finance.adjustPf({ holdingId: entry.id, balance, on: todayIso() });
@@ -67,7 +87,20 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
               Saved
             </span>
           ) : entry.updatedOn ? (
-            <span className="block truncate text-xs text-muted-foreground">Updated {formatRelative(entry.updatedOn)}</span>
+            <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <span className="truncate">Updated {formatRelative(entry.updatedOn)}</span>
+              {staleSince && (
+                <button
+                  type="button"
+                  aria-label={`${entry.title} is still correct`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={confirmCurrent}
+                  className="relative rounded-sm font-medium text-primary underline-offset-4 outline-none after:absolute after:-inset-x-2 after:-inset-y-3.5 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Still correct
+                </button>
+              )}
+            </span>
           ) : (
             <EntryMeta entry={entry} show={show} />
           )}
@@ -84,6 +117,7 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
         max={entry.source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
         show={show}
         spend={entry.source.type === "card" ? "add" : "subtract"}
+        updatedOn={entry.updatedOn}
         enterKeyHint="next"
         onEnter={onEnter}
         onCommit={(amount, edit) => {
@@ -91,7 +125,7 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
           if (!changed) setBefore(entry);
           setBalance(entry, amount, edit);
         }}
-        className="w-44 shrink-0 sm:w-56"
+        className={cn("shrink-0 sm:w-56", entry.source.type === "card" ? "w-52" : "w-44")}
       />
     </li>
   );

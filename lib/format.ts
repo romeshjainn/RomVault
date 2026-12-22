@@ -54,7 +54,17 @@ export function formatRelative(iso: string, now = nowIso()) {
   const minutes = Math.round(Math.abs(diff) / 60_000);
   if (minutes < 1) return "just now";
   const days = Math.round(minutes / 1440);
-  const value = minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.round(minutes / 60)}h` : `${days} ${days === 1 ? "day" : "days"}`;
+  const months = Math.round(days / 30.44);
+  const value =
+    minutes < 60
+      ? `${minutes} min`
+      : minutes < 1440
+        ? `${Math.round(minutes / 60)}h`
+        : days < 60
+          ? plural(days, "day")
+          : months < 24
+            ? plural(months, "month")
+            : plural(Math.round(days / 365.25), "year");
   return diff >= 0 ? `in ${value}` : `${value} ago`;
 }
 

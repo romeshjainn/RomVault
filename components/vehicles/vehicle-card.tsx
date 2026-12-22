@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
+import { useVault } from "@/lib/vault-store";
 import { getRenewals, getVehicleType, isMissingPaper, renewalToneStyles, urgentRenewal, vehicleName, vehicleTones } from "@/lib/vehicles";
 import { NumberPlate } from "@/components/vehicles/number-plate";
 import { VehicleIllustration } from "@/components/vehicles/vehicle-illustration";
@@ -10,7 +11,8 @@ type VehicleCardProps = { vehicle: Vehicle } & React.ComponentProps<"article">;
 export function VehicleCard({ vehicle, className, ...props }: VehicleCardProps) {
   const type = getVehicleType(vehicle.type);
   const TypeIcon = type.icon;
-  const renewals = getRenewals(vehicle);
+  const { documents } = useVault();
+  const renewals = getRenewals(vehicle, documents);
   const urgent = urgentRenewal(renewals);
   const missing = renewals.some(isMissingPaper);
 

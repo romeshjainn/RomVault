@@ -166,7 +166,7 @@ export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsP
         </div>
         <SettingRow
           label="Use Vault offline"
-          description="Keep your encrypted vault and keys on this device so it opens without a connection. Your edits upload on their own; changes from other devices download when you tap Sync now. Nothing is stored unencrypted."
+          description="Keep an encrypted copy on this device so Vault opens without a connection."
         >
           <Switch
             aria-label="Use Vault offline"
@@ -180,9 +180,9 @@ export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsP
         )}
       </SettingsGroup>
 
-      <SettingsGroup title="Sync">
+      <SettingsGroup title="Sync" description="Your edits upload on their own. Tap Sync now to get changes from other devices.">
         <SettingRow label="Status" description={syncSummary(status, online)}>
-          <Button variant="outline" className="h-10 gap-1.5 md:h-8" disabled={!engine || busy === "sync" || !online} onClick={() => void syncNow()}>
+          <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!engine || busy === "sync" || !online} onClick={() => void syncNow()}>
             <RefreshCw className={cn(busy === "sync" && "motion-safe:animate-spin")} aria-hidden />
             {busy === "sync" ? "Syncing…" : "Sync now"}
           </Button>
@@ -208,7 +208,7 @@ export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsP
           >
             <Button
               variant="outline"
-              className="h-10 gap-1.5 md:h-8"
+              className="h-11 gap-1.5 md:h-8"
               disabled={!engine || busy === "discard"}
               onClick={() => setConfirmDiscard(true)}
             >
@@ -253,7 +253,7 @@ export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsP
               Protected
             </Badge>
           ) : (
-            <Button variant="outline" className="h-10 md:h-8" disabled={busy === "persist" || !estimate} onClick={() => void persist()}>
+            <Button variant="outline" className="h-11 md:h-8" disabled={busy === "persist" || !estimate} onClick={() => void persist()}>
               {busy === "persist" ? "Asking…" : "Request"}
             </Button>
           )}
@@ -267,7 +267,7 @@ export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsP
           label="Clear local data"
           description="Remove the encrypted copy and cached files from this browser. Your vault in the cloud isn't touched."
         >
-          <Button variant="destructive" className="h-10 gap-1.5 md:h-8" disabled={!engine || busy === "clear"} onClick={() => setConfirmClear(true)}>
+          <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!engine || busy === "clear"} onClick={() => setConfirmClear(true)}>
             <Trash2 aria-hidden />
             {busy === "clear" ? "Clearing…" : "Clear"}
           </Button>

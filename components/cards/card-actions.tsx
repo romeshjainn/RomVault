@@ -1,29 +1,9 @@
-"use client";
-
-import { Check, ClipboardCopy, MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ClipboardCopy, Share2, Trash2 } from "lucide-react";
 import { cardDetailsText, type CardFace } from "@/lib/cards";
-import { copyText, useCopy } from "@/lib/use-copy";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { copyText } from "@/lib/use-copy";
+import type { ItemAction } from "@/components/finance/item-actions-menu";
 
-type CardActionsProps = {
-  face: CardFace;
-  name: string;
-  onEdit: () => void;
-  onDelete: () => void;
-  className?: string;
-};
-
-const action = "h-11 flex-1 px-0 sm:flex-none sm:px-2.5 md:h-9";
-
-export function CardActions({ face, name, onEdit, onDelete, className }: CardActionsProps) {
-  const { copied, copy } = useCopy();
+export function cardMenuActions(face: CardFace, name: string, onDelete: () => void): ItemAction[] {
   const text = cardDetailsText(face, name);
 
   async function share() {
@@ -34,33 +14,9 @@ export function CardActions({ face, name, onEdit, onDelete, className }: CardAct
     await copyText(text, "Card summary");
   }
 
-  return (
-    <div className={cn("flex gap-2", className)}>
-      <Button variant="outline" className={action} aria-label={`Copy ${name} summary`} onClick={() => copy(text, "Card summary")}>
-        {copied ? <Check className="text-success" aria-hidden /> : <ClipboardCopy aria-hidden />}
-        Copy summary
-      </Button>
-      <Button variant="outline" className={action} aria-label={`Edit ${name}`} onClick={onEdit}>
-        <Pencil aria-hidden />
-        Edit
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label={`More actions for ${name}`}>
-            <MoreHorizontal aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={share}>
-            <Share2 aria-hidden />
-            Share summary
-          </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11 md:min-h-8" variant="destructive" onSelect={onDelete}>
-            <Trash2 aria-hidden />
-            Delete card
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
+  return [
+    { id: "copy", label: "Copy summary", icon: ClipboardCopy, onSelect: () => copyText(text, "Card summary") },
+    { id: "share", label: "Share summary", icon: Share2, onSelect: share },
+    { id: "delete", label: "Delete card", icon: Trash2, onSelect: onDelete, destructive: true },
+  ];
 }

@@ -33,6 +33,7 @@ import {
   vehicleFormValues,
   vehicleTextLimits,
   vehicleTypes,
+  type Renewal,
   type VehicleFieldName,
   type VehicleFormErrors,
   type VehicleFormSection,
@@ -52,6 +53,7 @@ type VehicleFormProps = {
   id: string;
   vehicle?: Vehicle;
   nextIndex?: number;
+  focus?: Renewal["key"];
   onSave: (vehicle: Vehicle) => void;
 };
 
@@ -176,7 +178,14 @@ function blankVehicle(type: VehicleType, fuel: FuelType, nextIndex: number): Veh
 
 const NO_NCB = "none";
 
-export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFormProps) {
+const renewalFields: Record<Renewal["key"], VehicleFieldName> = {
+  insurance: "insuranceValidTill",
+  puc: "pucValidTill",
+  registration: "registrationValidTill",
+  service: "nextServiceOn",
+};
+
+export function VehicleForm({ id, vehicle: v, nextIndex = 0, focus, onSave }: VehicleFormProps) {
   const fuelId = useId();
   const ncbId = `${id}-ncb`;
   const formRef = useRef<HTMLFormElement>(null);
@@ -190,7 +199,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
   const [customFields, setCustomFields] = useState<CustomField[]>(v?.customFields ?? []);
   const [errors, setErrors] = useState<VehicleFormErrors>({});
   const [customErrors, setCustomErrors] = useState<Record<string, CustomFieldErrors>>({});
-  const [openSections, setOpenSections] = useState<string[]>([]);
+  const [openSections, setOpenSections] = useState<string[]>(focus === "service" ? ["service"] : []);
   const [edited, setEdited] = useState(false);
   const pendingFocus = useRef(false);
   const changed = useChangedSinceMount({ type, fuel, idv, premium, ncb, customFields });
@@ -198,6 +207,13 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
   const specFields = getSpecFields(type, fuel);
   const electric = fuel === "Electric";
   const today = todayIso();
+
+  useEffect(() => {
+    if (!focus) return;
+    const target = document.getElementById(`${id}-${renewalFields[focus]}`);
+    target?.focus();
+    target?.scrollIntoView?.({ block: "center" });
+  }, [focus, id]);
 
   useEffect(() => {
     if (!pendingFocus.current) return;
@@ -445,17 +461,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
           </Select>
           )}
         </FormField>
-        {field("chassisNumber", { label: "Chassis number", mono: true, half: true, optional: true, hint: chassisNumberField.hint, attrs: chassisNumberField.input })}
-        {field("engineNumber", { label: "Engine / motor number", mono: true, half: true, optional: true, hint: engineNumberField.hint, attrs: engineNumberField.input })}
-        {field("owner", { label: "Registered owner", half: true, optional: true, attrs: textAttrs("owner", { placeholder: "As on RC", autoComplete: "name" }) })}
         {field("registrationValidTill", { label: "RC valid till", type: "date", half: true, optional: true })}
-        {field("policyNumber", {
-          label: "Insurance policy number",
-          half: true,
-          optional: true,
-          mono: true,
-          attrs: { type: "text", autoComplete: "off", autoCapitalize: "characters", autoCorrect: "off", spellCheck: false, maxLength: 48 },
-        })}
         {field("insuranceValidTill", { label: "Insurance valid till", type: "date", half: true, optional: true })}
         {electric ? (
           <p className="flex items-center gap-2 self-end rounded-lg bg-subtle px-3 py-2.5 text-xs text-muted-foreground">
@@ -500,6 +506,9 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
 
           <MoreSection value="registration" title="Registration & ownership" icon={FileBadge} invalid={sectionInvalid("registration")}>
             <div className={cn(grid, "pt-1")}>
+              {field("chassisNumber", { label: "Chassis number", mono: true, half: true, optional: true, hint: chassisNumberField.hint, attrs: chassisNumberField.input })}
+              {field("engineNumber", { label: "Engine / motor number", mono: true, half: true, optional: true, hint: engineNumberField.hint, attrs: engineNumberField.input })}
+              {field("owner", { label: "Registered owner", half: true, optional: true, attrs: textAttrs("owner", { placeholder: "As on RC", autoComplete: "name" }) })}
               {field("rto", { label: "Registering RTO", optional: true, attrs: textAttrs("rto", { placeholder: "RTO Thane (MH-04)" }) })}
               {field("registeredOn", { label: "Registered on", type: "date", half: true, optional: true, max: today })}
               {field("serial", { label: "Owner number", half: true, optional: true, attrs: textAttrs("serial", { placeholder: "1st owner" }) })}
@@ -512,6 +521,13 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
           <MoreSection value="insurance" title="Insurance" icon={ShieldCheck} invalid={sectionInvalid("insurance")}>
             <div className={cn(grid, "pt-1")}>
               {field("insuranceProvider", { label: "Insurer", half: true, optional: true, attrs: textAttrs("insuranceProvider", { placeholder: "ICICI Lombard" }) })}
+              {field("policyNumber", {
+                label: "Insurance policy number",
+                half: true,
+                optional: true,
+                mono: true,
+                attrs: { type: "text", autoComplete: "off", autoCapitalize: "characters", autoCorrect: "off", spellCheck: false, maxLength: 48 },
+              })}
               {field("plan", { label: "Plan", optional: true, attrs: textAttrs("plan", { placeholder: "Comprehensive + zero dep" }) })}
               <FormField id={ncbId} label="No-claim bonus" optional error={errors.ncb} hint="Discount earned for claim-free years" className="sm:col-span-2">
                 {(control) => (

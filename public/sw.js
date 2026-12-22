@@ -15,7 +15,7 @@ const NAVIGATION_TIMEOUT_MS = 3000;
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
 const OFFLINE_FALLBACK_PREFIXES = ["/login"];
 const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest", "/ota/manifest.json"];
-const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
+const STATIC_PREFIXES = ["/_next/static/", "/icons/", "/pdfjs/"];
 const STATIC_EXACT = ["/favicon.ico"];
 function matchesRoute(pathname, route) {
     return pathname === route || pathname.startsWith(route + "/");

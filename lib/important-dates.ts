@@ -13,6 +13,7 @@ export const DEFAULT_REMINDER_TIME = "09:00";
 export const REMINDER_SOURCE = "important-date";
 export const MAX_REMINDER_LINKS = 10;
 export const MAX_SCHEDULED_REMINDERS = 200;
+export const MAX_PAYMENT_HISTORY = 24;
 
 export const BILL_AMOUNT_MAX = 100_000_000;
 export const ALERT_OPTIONS = [7, 3, 1, 0] as const;
@@ -85,6 +86,11 @@ export const reminderToneClass: Record<ReminderStatus, string> = {
   completed: "text-muted-foreground",
 };
 
+export function cardBillStatus(bill: CardBill): Exclude<ReminderStatus, "completed"> {
+  if (billUrgency(bill) === "overdue") return "overdue";
+  return bill.daysLeft !== undefined && bill.daysLeft <= 0 ? "today" : "upcoming";
+}
+
 export type ReminderGroups = Record<ReminderStatus, Reminder[]>;
 
 export function reminderHref(id: string) {
@@ -143,10 +149,16 @@ export function dueReminders(reminders: Reminder[], now: Date) {
   return [...overdue, ...today];
 }
 
+function matchesNumbers({ bill, recharge }: Reminder, term: string) {
+  const digits = term.replace(/[₹,\s()+-]/g, "");
+  if (!/^\d+(\.\d*)?$/.test(digits)) return false;
+  return Boolean(bill?.amount?.toFixed(2).startsWith(digits)) || (digits.length >= 3 && Boolean(recharge?.number?.replace(/\D/g, "").includes(digits)));
+}
+
 export function matchesReminder(reminder: Reminder, query: string) {
   const term = query.trim().toLowerCase();
-  if (!term) return true;
-  return [reminder.title, reminder.note, formatDate(reminder.birthday ?? reminder.date), reminder.birthday && "birthday", ...reminder.urls.map(domainOf), ...reminder.files.map((file) => file.name)].some((text) =>
+  if (!term || matchesNumbers(reminder, term)) return true;
+  return [reminder.title, reminder.note, formatDate(reminder.birthday ?? reminder.date), reminder.birthday && "birthday", reminder.recharge?.provider, ...reminder.urls.map(domainOf), ...reminder.files.map((file) => file.name)].some((text) =>
     text?.toLowerCase().includes(term)
   );
 }
@@ -178,6 +190,29 @@ export function nextRepeatDate(date: string, { every, day }: NonNullable<Reminde
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
+export function paymentHistory({ history }: Pick<Reminder, "history">) {
+  return Array.isArray(history) ? history : [];
+}
+
+export function recentPayments(reminder: Pick<Reminder, "history">, count = 3) {
+  return paymentHistory(reminder).slice(-count).reverse();
+}
+
+function withPayment(reminder: Reminder, paidAt: string) {
+  const amount = reminder.bill?.amount;
+  const payment = { paidOn: localDateIso(new Date(paidAt)), dueOn: reminder.date, ...(amount === undefined ? {} : { amount }) };
+  return [...paymentHistory(reminder), payment].slice(-MAX_PAYMENT_HISTORY);
+}
+
+export function revertCompleted(current: Reminder, before: Reminder, updatedAt: string): Reminder {
+  const next: Reminder = { ...current, date: before.date, updatedAt };
+  if (before.completedAt) next.completedAt = before.completedAt;
+  else delete next.completedAt;
+  if (before.history) next.history = before.history;
+  else delete next.history;
+  return next;
+}
+
 export function withCompleted(reminder: Reminder, completedAt: string | null, updatedAt: string): Reminder {
   const next: Reminder = { ...reminder, updatedAt };
   if (reminder.birthday) {
@@ -186,6 +221,7 @@ export function withCompleted(reminder: Reminder, completedAt: string | null, up
     delete next.completedAt;
   } else if (completedAt && reminder.repeat && !reminder.completedAt) {
     next.date = nextRepeatDate(reminder.date, reminder.repeat);
+    if (reminder.bill) next.history = withPayment(reminder, completedAt);
     delete next.completedAt;
   } else if (completedAt) next.completedAt = completedAt;
   else delete next.completedAt;
@@ -381,6 +417,8 @@ export function applyReminderDraft(base: Reminder | undefined, draft: ReminderDr
       : {}),
     ...(base?.salary ? { salary: base.salary } : {}),
     ...(base?.debtId ? { debtId: base.debtId } : {}),
+    ...(base?.links ? { links: base.links } : {}),
+    ...(base?.history ? { history: base.history } : {}),
     ...(draft.repeat && draft.repeat !== "none" && !draft.isBirthday && !recharge
       ? { repeat: { every: draft.repeat, day: keepsDay ? base.repeat!.day : Number(date.slice(8, 10)) } }
       : {}),

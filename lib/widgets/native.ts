@@ -1,4 +1,4 @@
-import { isNativeAndroid } from "@/lib/sms/native";
+import { loadNativePlugin } from "@/lib/native/bridge";
 import { buildWidgetSnapshot, type WidgetSnapshot, type WidgetSource } from "@/lib/widgets/snapshot";
 
 export type WidgetOptions = { enabled: boolean; showAmounts: boolean };
@@ -14,10 +14,8 @@ type WidgetBridgePlugin = {
 const OFF: WidgetOptions = { enabled: false, showAmounts: false };
 
 async function loadBridge(): Promise<{ bridge: WidgetBridgePlugin } | null> {
-  if (!isNativeAndroid()) return null;
-  const { Capacitor, registerPlugin } = await import("@capacitor/core");
-  if (!Capacitor.isPluginAvailable("WidgetBridge")) return null;
-  return { bridge: registerPlugin<WidgetBridgePlugin>("WidgetBridge") };
+  const loaded = await loadNativePlugin<WidgetBridgePlugin>("WidgetBridge");
+  return loaded && { bridge: loaded.plugin };
 }
 
 let queue: Promise<unknown> = Promise.resolve();

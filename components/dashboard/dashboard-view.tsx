@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { Plus, Vault } from "lucide-react";
 import { useVault } from "@/lib/vault-store";
@@ -25,10 +26,10 @@ import { MoneyKpis } from "@/components/dashboard/money-kpis";
 import { PinnedModules } from "@/components/dashboard/pinned-modules";
 import { QuickActions } from "@/components/dashboard/quick-actions";
 import { SalaryCard } from "@/components/dashboard/salary-card";
+import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useNow } from "@/components/important-dates/use-now";
-import { AmountsToggle } from "@/components/money/amounts-toggle";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 
 const DUE_WINDOW_DAYS = 7;
@@ -74,6 +75,7 @@ export function DashboardView() {
   const today = useToday();
   const [show] = useShowAmounts();
   const billing = useBillActions();
+  const { summary, moneySummary } = useMemo(() => ({ summary: getFinancialSummary(state), moneySummary: getMoneySummary(state) }), [state]);
   const counts = { ...getCounts(state), "/money": state.holdings.length };
 
   if (totalItems(state) === 0) {
@@ -87,6 +89,7 @@ export function DashboardView() {
             </Button>
           </QuickAddMenu>
         </EmptyState>
+        <SetupChecklist counts={counts} />
         <ModuleGrid counts={counts} />
       </div>
     );
@@ -96,10 +99,9 @@ export function DashboardView() {
   const cardBills = getOpenBills(state.creditCards, today);
   const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS).filter((reminder) => !reminder.salary);
   const urgentBills = cardBills.filter(isAttentionBill).length;
-  const summary = getFinancialSummary(state);
   const todayIso = localDateIso(now);
   const kpiNotes = {
-    total: totalNote(getMoneySummary(state), todayIso),
+    total: totalNote(moneySummary, todayIso),
     cards: cardsNote(cardBills),
     debts: debtsNote(getDebts(state), todayIso),
   };
@@ -125,7 +127,6 @@ export function DashboardView() {
         name={firstName}
         date={now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         status={<StatusLine parts={statusParts(urgentBills, dueDates.length, expiring.length)} />}
-        action={hasMoney ? <AmountsToggle className="-mt-1 -mr-2" /> : undefined}
       />
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-2 lg:row-start-2">
@@ -134,9 +135,10 @@ export function DashboardView() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-1 lg:row-start-2">
+        <SetupChecklist counts={counts} className="max-lg:order-1" />
         <SalaryCard show={show} className="max-lg:order-2" />
         <div className="space-y-3 max-lg:order-3">
-          <AttentionList items={attention} show={show} />
+          <AttentionList items={attention} show={show} billsDue={urgentBills > 0} />
         </div>
         {showCarousel && (
           <div className="space-y-3 max-lg:order-3">

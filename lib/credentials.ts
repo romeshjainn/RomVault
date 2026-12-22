@@ -52,6 +52,12 @@ export function linkedPhoneIdOf(credential: Pick<Credential, "contactId" | "phon
   return legacy?.kind === "phone" ? legacy.id : undefined;
 }
 
+export const MISSING_LINK_MS = 1500;
+
+export function touched(credential: Credential): Credential {
+  return { ...credential, lastUsedAt: new Date().toISOString() };
+}
+
 export function lastUsedLabel(iso?: string) {
   if (!iso) return "Never used";
   const label = formatRelative(iso);

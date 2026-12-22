@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { SMS_SYNC } from "@/lib/sms/config";
 import { isNativeAndroid, loadSmsReader } from "@/lib/sms/native";
 import { readSmsState, writeSmsState } from "@/lib/sms/state-store";
-import { answerQuestion, isQuestionOpen, nextQuestion, type SmsQuestion } from "@/lib/sms/questions";
+import { answerQuestion, isQuestionOpen, nextQuestion, openQuestions, type SmsQuestion } from "@/lib/sms/questions";
 import { runSmsSync, SmsSyncDeferred } from "@/lib/sms/sync";
 import type { SmsPermission, SmsRecord, SmsState } from "@/lib/sms/types";
 import { useVaultSession } from "@/lib/vault/session-provider";
@@ -26,6 +26,8 @@ type SmsSync = {
   running: boolean;
   error: string | null;
   last: Pick<SmsState, "lastSyncAt" | "processed" | "updates"> | null;
+  questions?: number;
+  review?: () => void;
   syncNow: () => void;
   enable: () => void;
   openSettings: () => void;
@@ -124,7 +126,7 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
   const [permission, setPermission] = useState<SmsPermission | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<SmsSync["last"]>(null);
+  const [last, setLast] = useState<SmsState | null>(null);
 
   useEffect(() => {
     latest.current = { vault, actions, pullRemote, getVaultKey, engine };
@@ -288,12 +290,17 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
     };
   }, [phase, userId, sync]);
 
+  const { transactions } = vault.state;
+  const questions = useMemo(() => (last ? openQuestions(last, transactions) : 0), [last, transactions]);
+
   const value = useMemo<SmsSync>(
     () => ({
       permission,
       running,
       error,
       last,
+      questions,
+      review: () => last && ask(last, transactions),
       syncNow: () => void sync(true),
       enable: () => {
         void loadSmsReader()
@@ -310,7 +317,7 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
           .catch((cause) => setError(messageFor(cause)));
       },
     }),
-    [permission, running, error, last, sync]
+    [permission, running, error, last, questions, transactions, ask, sync]
   );
 
   return <SmsSyncContext value={value}>{children}</SmsSyncContext>;

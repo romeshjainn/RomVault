@@ -1,3 +1,4 @@
+import { linkedInsuranceDocument } from "@/lib/vehicles";
 import type { LucideIcon } from "lucide-react";
 import { Car, CreditCard, FileText, WalletCards } from "lucide-react";
 import type { BankAccount, Contact, ItemRef, Share, VaultDocument } from "@/lib/types";
@@ -127,7 +128,8 @@ export function getExpiringItems(state: VaultState, windowDays = EXPIRY_WINDOW_D
       insurance: vehicle.insurance?.validTill,
       puc: vehicle.fuel === "Electric" ? undefined : vehicle.puc?.validTill,
     };
-    if (tracked.insurance) push({ id: `${vehicle.id}-ins`, title: `${name} insurance`, subtitle: vehicle.insurance.provider || "Insurance", date: tracked.insurance, href, icon: Car });
+    const linked = linkedInsuranceDocument(vehicle, state.documents);
+    if (tracked.insurance) push({ id: `${vehicle.id}-ins`, title: `${name} insurance`, subtitle: vehicle.insurance.provider || "Insurance", date: tracked.insurance, href, icon: Car }, linked && reminderWindow(linked.reminderDays, windowDays));
     if (tracked.puc) push({ id: `${vehicle.id}-puc`, title: `${name} PUC`, subtitle: vehicle.registrationNumber || "Pollution certificate", date: tracked.puc, href, icon: Car });
     if (tracked.rc) push({ id: `${vehicle.id}-rc`, title: `${name} registration`, subtitle: vehicle.registrationNumber || "Registration", date: tracked.rc, href, icon: Car });
     for (const file of vehicle.documents ?? []) {

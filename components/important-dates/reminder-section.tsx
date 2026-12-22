@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/types";
-import { reminderStatuses, reminderToneClass, type ReminderStatus } from "@/lib/important-dates";
+import { reminderDate, reminderStatuses, reminderToneClass, type ReminderStatus } from "@/lib/important-dates";
+import type { CardBill } from "@/lib/card-bills";
+import { CardBillRow } from "@/components/important-dates/card-bill-row";
 import { ReminderRow } from "@/components/important-dates/reminder-row";
 import { DebtDueRow } from "@/components/important-dates/debt-due-row";
 import type { DueDebt } from "@/components/important-dates/debt-due";
@@ -19,13 +21,37 @@ type ReminderSectionProps = {
   onEdit: (reminder: Reminder) => void;
   onDelete: (reminder: Reminder) => void;
   debts?: DueDebt[];
+  cardBills?: CardBill[];
+  onMarkPaid: (bill: CardBill) => void;
+  onAddBill: (bill: CardBill) => void;
   show?: boolean;
 };
 
-export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete, debts = [], show = false }: ReminderSectionProps) {
+export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete, debts = [], cardBills = [], onMarkPaid, onAddBill, show = false }: ReminderSectionProps) {
   const [expanded, setExpanded] = useState(false);
-  const count = reminders.length + (status === "completed" ? 0 : debts.length);
+  const count = reminders.length + (status === "completed" ? 0 : debts.length + cardBills.length);
   if (count === 0) return null;
+
+  const rows: { date: string; node: ReactNode }[] = reminders.map((reminder) => ({
+    date: reminderDate(reminder, now),
+    node: (
+      <ReminderRow
+        key={reminder.id}
+        reminder={reminder}
+        status={status}
+        now={now}
+        onOpen={() => onOpen(reminder)}
+        onToggle={() => onToggle(reminder)}
+        onEdit={() => onEdit(reminder)}
+        onDelete={() => onDelete(reminder)}
+      />
+    ),
+  }));
+  if (status !== "completed") {
+    for (const bill of cardBills) rows.push({ date: bill.dueDate ?? "9999-12-31", node: <CardBillRow key={bill.key} bill={bill} show={show} onMarkPaid={onMarkPaid} onAddBill={onAddBill} /> });
+    for (const debt of debts) rows.push({ date: debt.dueDate, node: <DebtDueRow key={debt.id} debt={debt} status={status} show={show} /> });
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+  }
 
   const collapsible = status === "completed" && !forceOpen;
   const open = !collapsible || expanded;
@@ -59,19 +85,7 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
       </h3>
       {open && (
         <ul className={cn("list-in divide-y rounded-xl border bg-card shadow-card", status === "overdue" && "border-destructive/30")}>
-          {reminders.map((reminder) => (
-            <ReminderRow
-              key={reminder.id}
-              reminder={reminder}
-              status={status}
-              now={now}
-              onOpen={() => onOpen(reminder)}
-              onToggle={() => onToggle(reminder)}
-              onEdit={() => onEdit(reminder)}
-              onDelete={() => onDelete(reminder)}
-            />
-          ))}
-          {status !== "completed" && debts.map((debt) => <DebtDueRow key={debt.id} debt={debt} status={status} show={show} />)}
+          {rows.map((row) => row.node)}
         </ul>
       )}
     </section>

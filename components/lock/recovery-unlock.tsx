@@ -17,6 +17,7 @@ import {
   type NewPasswordErrors,
   type NewPasswordValues,
 } from "@/components/lock/master-password-fields";
+import { RetryAnnouncement } from "@/components/lock/retry-announcement";
 import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
 
 type RecoveryUnlockProps = {
@@ -137,6 +138,7 @@ export function RecoveryUnlock({ onBack, onStart, onRecovered, onFailed }: Recov
             Reset and unlock
           </SubmitButton>
         )}
+        <RetryAnnouncement seconds={seconds} />
       </form>
     </AuthCard>
   );

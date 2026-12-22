@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowDownUp, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { useState } from "react";
+import { Archive, ArrowDownUp, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   noteSortIds,
@@ -15,7 +15,8 @@ import {
   type NoteView,
 } from "@/lib/notes";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Count } from "@/components/common/count";
+import { SearchField } from "@/components/common/search-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FilterGroup } from "@/components/notes/filter-group";
 
@@ -58,52 +59,11 @@ export function NotesToolbar({
   onCategoryChange,
 }: NotesToolbarProps) {
   const [panelOpen, setPanelOpen] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement;
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || target.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
   const activeCount = [type !== "all", sort !== "updated", view === "archived"].filter(Boolean).length;
 
   return (
     <div className="space-y-2">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input
-          type="search"
-          ref={searchRef}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search notes"
-          aria-label="Search notes"
-          autoComplete="off"
-          enterKeyHint="search"
-          className="h-11 bg-card pr-11 pl-9 md:pr-9 text-base md:h-9 md:text-sm [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onQueryChange("")}
-            aria-label="Clear search"
-            className="absolute top-1/2 right-0 size-11 -translate-y-1/2 text-muted-foreground md:right-1 md:size-7"
-          >
-            <X aria-hidden />
-          </Button>
-        ) : (
-          <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border bg-muted px-1.5 font-mono text-xs leading-5 text-muted-foreground lg:block">
-            /
-          </kbd>
-        )}
-      </div>
+      <SearchField shortcut value={query} onValueChange={onQueryChange} placeholder="Search notes" aria-label="Search notes" />
 
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
         <div role="radiogroup" aria-label="Show" className="flex w-max gap-1 rounded-lg bg-muted p-1">
@@ -122,7 +82,7 @@ export function NotesToolbar({
                 )}
               >
                 {noteViews[id]}
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">{viewCounts[id]}</span>
+                <Count>{viewCounts[id]}</Count>
               </button>
             );
           })}
@@ -140,10 +100,10 @@ export function NotesToolbar({
           <SlidersHorizontal aria-hidden />
           Filter
           {activeCount > 0 && (
-            <span className="rounded-full bg-primary/10 px-1.5 font-mono text-xs leading-5 text-primary tabular-nums">
+            <Count variant="pill" tone="primary">
               {activeCount}
               <span className="sr-only"> on</span>
-            </span>
+            </Count>
           )}
           <ChevronDown className={cn("transition-transform duration-150 motion-reduce:transition-none", panelOpen && "rotate-180")} aria-hidden />
         </Button>
@@ -214,7 +174,7 @@ export function NotesToolbar({
             >
               <Archive aria-hidden />
               Archived
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">{viewCounts.archived}</span>
+              <Count>{viewCounts.archived}</Count>
             </Button>
           </div>
           {categories.length > 0 && (

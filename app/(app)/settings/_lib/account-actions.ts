@@ -6,6 +6,7 @@ import {
   changeAccountPasswordSchema,
   deleteAccountSchema,
   eraseVaultSchema,
+  resetAccountPasswordSchema,
   type SettingsActionState,
 } from "./account-schemas";
 
@@ -25,7 +26,10 @@ export type AccountDeps = {
   signOutLocal(): Promise<void>;
 };
 
+export type ProofCheck = "ok" | "wrong" | "unavailable";
+
 export const REAUTH_LIMIT = { max: 5, windowSeconds: 900 } as const;
+export const PROOF_LIMIT = { max: 5, windowSeconds: 3_600 } as const;
 
 function error(message: string, fieldErrors?: Record<string, string>): SettingsActionState {
   return fieldErrors ? { status: "error", message, fieldErrors } : { status: "error", message };
@@ -67,7 +71,36 @@ export async function runChangeAccountPassword(deps: AccountDeps, formData: Form
   const denied = await reauthenticate(deps, user, parsed.data.currentPassword);
   if (denied) return onlyField(denied, "currentPassword");
 
-  const updated = await deps.updatePassword(user.id, parsed.data.password, parsed.data.loginKdf);
+  return applyPassword(deps, user, parsed.data.password, parsed.data.loginKdf);
+}
+
+export async function runResetAccountPassword(
+  deps: AccountDeps & { verifyProof(userId: string, proof: string): Promise<ProofCheck> },
+  formData: FormData,
+): Promise<SettingsActionState> {
+  const parsed = resetAccountPasswordSchema.safeParse(formDataToObject(formData, ["proof", "password", "loginKdf"]));
+  if (!parsed.success) return error(ACCOUNT_MESSAGES.wrongProof);
+
+  let user: SessionUser | null;
+  let allowed: boolean;
+  try {
+    user = await deps.currentUser();
+    if (!user) return error(ACCOUNT_MESSAGES.signedOut);
+    allowed = await deps.admin().rateLimit(`account-proof:${user.id}`, PROOF_LIMIT.max, PROOF_LIMIT.windowSeconds);
+  } catch {
+    return error(ACCOUNT_MESSAGES.unavailable);
+  }
+  if (!allowed) return error(ACCOUNT_MESSAGES.rateLimited);
+
+  const check = await deps.verifyProof(user.id, parsed.data.proof).catch(() => "unavailable" as const);
+  if (check === "wrong") return error(ACCOUNT_MESSAGES.wrongProof);
+  if (check !== "ok") return error(ACCOUNT_MESSAGES.unavailable);
+
+  return applyPassword(deps, user, parsed.data.password, parsed.data.loginKdf);
+}
+
+async function applyPassword(deps: AccountDeps, user: SessionUser, password: string, kdf: KdfParams): Promise<SettingsActionState> {
+  const updated = await deps.updatePassword(user.id, password, kdf);
   if (updated === "weak") {
     const message = "Choose a stronger password with a mix of letters, numbers and symbols.";
     return error(message, { password: message });
@@ -75,7 +108,7 @@ export async function runChangeAccountPassword(deps: AccountDeps, formData: Form
   if (updated === "unavailable") return error(ACCOUNT_MESSAGES.unavailable);
 
   await deps.recordEvent("account_password_changed", user).catch(() => undefined);
-  if (await deps.signInAgain(user.email, parsed.data.password).catch(() => false)) {
+  if (await deps.signInAgain(user.email, password).catch(() => false)) {
     return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated };
   }
   await deps.signOutLocal().catch(() => undefined);

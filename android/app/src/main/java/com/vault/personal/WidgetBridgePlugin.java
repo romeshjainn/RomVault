@@ -29,7 +29,9 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void push(PluginCall call) {
         run(call, (store) -> {
-            store.write(call.getObject("snapshot", new JSObject()));
+            JSObject snapshot = call.getObject("snapshot", new JSObject());
+            snapshot.put(WidgetStore.AT, System.currentTimeMillis());
+            store.write(snapshot);
             VaultWidget.refreshAll(getContext());
         });
     }

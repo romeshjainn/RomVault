@@ -8,20 +8,11 @@ import { formatDateTime } from "@/lib/format";
 import { copyText } from "@/lib/use-copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { DetailOverlay } from "@/components/common/detail-overlay";
 import { SettingsGroup } from "@/components/settings/settings-group";
 
-export function ErrorLogSection() {
+export function ErrorLogSection({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const [entries, setEntries] = useState<ErrorLogEntry[] | null>(null);
   const [open, setOpen] = useState<ErrorLogEntry | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -31,6 +22,11 @@ export function ErrorLogSection() {
     refresh();
     return subscribeErrorLog(refresh);
   }, []);
+
+  const count = entries?.length ?? 0;
+  useEffect(() => {
+    onCountChange?.(count);
+  }, [count, onCountChange]);
 
   async function clearAll() {
     const ok = await clearErrors();
@@ -73,40 +69,39 @@ export function ErrorLogSection() {
         </button>
       ))}
 
-      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Error details</DialogTitle>
-            <DialogDescription>{open ? `${open.source} · ${formatDateTime(open.at)}` : ""}</DialogDescription>
-          </DialogHeader>
-          {open && (
-            <div className="space-y-3">
-              <p className="break-words text-sm">{open.message}</p>
-              <p className="text-xs text-muted-foreground">
-                Version <span className="font-mono tabular-nums">{open.version}</span> · seen <span className="tabular-nums">{open.count}</span> {open.count === 1 ? "time" : "times"}
-              </p>
-              {open.stack && <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-subtle p-3 font-mono text-xs/5">{open.stack}</pre>}
-              <Button variant="outline" className="h-11 px-4 md:h-10" onClick={() => void copyText(formatEntryForCopy(open), "error", { clearAfterMs: null })}>
-                <Copy aria-hidden />
-                Copy
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <DetailOverlay
+        open={open !== null}
+        onOpenChange={(next) => !next && setOpen(null)}
+        title="Error details"
+        description={open ? `${open.source} · ${formatDateTime(open.at)}` : undefined}
+        footer={
+          open && (
+            <Button variant="outline" className="h-11 flex-1 md:h-9" onClick={() => void copyText(formatEntryForCopy(open), "error", { clearAfterMs: null })}>
+              <Copy aria-hidden />
+              Copy
+            </Button>
+          )
+        }
+      >
+        {open && (
+          <div className="space-y-3">
+            <p className="break-words text-sm">{open.message}</p>
+            <p className="text-xs text-muted-foreground">
+              Version <span className="font-mono tabular-nums">{open.version}</span> · seen <span className="tabular-nums">{open.count}</span> {open.count === 1 ? "time" : "times"}
+            </p>
+            {open.stack && <pre className="whitespace-pre-wrap break-words rounded-lg border bg-subtle p-3 font-mono text-xs/5">{open.stack}</pre>}
+          </div>
+        )}
+      </DetailOverlay>
 
-      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Clear the error log?</AlertDialogTitle>
-            <AlertDialogDescription>This removes every recorded error from this device. It can&apos;t be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void clearAll()}>Clear all</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        open={confirmClear}
+        onOpenChange={setConfirmClear}
+        title="Clear the error log?"
+        description="This removes every recorded error from this device. It can't be undone."
+        confirmLabel="Clear all"
+        onConfirm={() => void clearAll()}
+      />
     </SettingsGroup>
   );
 }

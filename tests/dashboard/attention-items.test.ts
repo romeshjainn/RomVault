@@ -62,7 +62,7 @@ describe("getAttentionItems", () => {
     });
     expect(items.map((item) => item.key)).toEqual(["expiry-d1", "recovery-key", "passwords", "backup"]);
     expect(items.find((item) => item.key === "backup")).toMatchObject({ title: "Last backup 47 days ago", href: "/settings/data" });
-    expect(items.find((item) => item.key === "passwords")).toMatchObject({ title: "3 weak or reused passwords", href: "/passwords" });
+    expect(items.find((item) => item.key === "passwords")).toMatchObject({ title: "3 weak or reused passwords", href: "/passwords?filter=attention" });
     expect(items.find((item) => item.key === "recovery-key")?.href).toBe("/settings/security");
   });
 

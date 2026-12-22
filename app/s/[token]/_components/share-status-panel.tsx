@@ -32,7 +32,7 @@ const PROBLEMS: Record<ShareProblem, { icon: LucideIcon; title: string; descript
   revoked: {
     icon: Ban,
     title: "Access was turned off",
-    description: "The sender revoked this link, so its documents are no longer available.",
+    description: "The sender revoked this link, so its documents are no longer available. Ask the sender if you still need it.",
   },
   exhausted: {
     icon: Eye,

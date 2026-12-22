@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Reminder } from "@/lib/types";
 import {
   cardBillsInFilter,
+  cardBillStatus,
   expiringInFilter,
   groupReminders,
   IMPORTANT_DATES_HREF,
@@ -31,8 +32,6 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FilterChip } from "@/components/common/filter-chip";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { storedFileRef } from "@/components/files/attachment-ref";
-import { NotesTabs } from "@/components/notes/notes-tabs";
-import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { dueDebtsByStatus } from "@/components/important-dates/debt-due";
@@ -87,9 +86,14 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const editing = form.editingId ? reminders.find((reminder) => reminder.id === form.editingId) : undefined;
   const detailOpen = selected.open && detail !== null;
 
+  const leaving = useRef(false);
   const linkConsumed = Boolean(initialId || startAdding) && !detailOpen && !form.open;
   useEffect(() => {
     if (!linkConsumed) return;
+    if (leaving.current) {
+      leaving.current = false;
+      return;
+    }
     checked.current = undefined;
     router.replace(IMPORTANT_DATES_HREF, { scroll: false });
   }, [linkConsumed, router]);
@@ -109,11 +113,12 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0 && !hasDebts;
   const noResults = !isEmpty && !(hasDebts && filter === "all" && !trimmed) && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
   const allDone = !isEmpty && !trimmed && filter === "all" && totals.completed.length === reminders.length;
+  const counts = { overdue: totals.overdue.length, today: totals.today.length, upcoming: totals.upcoming.length };
+  for (const status of ["overdue", "today", "upcoming"] as const) counts[status] += dueDebts[status].length + allCardBills.filter((bill) => cardBillStatus(bill) === status).length;
   const summary = [
-    totals.overdue.length > 0 && `${totals.overdue.length} overdue`,
-    totals.today.length > 0 && `${totals.today.length} today`,
-    `${totals.upcoming.length} upcoming`,
-    allCardBills.length > 0 && plural(allCardBills.length, "card bill"),
+    counts.overdue > 0 && `${counts.overdue} overdue`,
+    counts.today > 0 && `${counts.today} today`,
+    `${counts.upcoming} upcoming`,
     allExpiring.length > 0 && `${allExpiring.length} expiring`,
   ]
     .filter(Boolean)
@@ -172,7 +177,6 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   return (
     <div className="space-y-6 md:space-y-8">
       <div className="space-y-4">
-        <NotesTabs />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold tracking-tight md:text-lg">Bills & dates</h2>
@@ -239,7 +243,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </EmptyState>
       ) : noResults ? (
         <EmptyState icon={SearchX} title={trimmed ? `Nothing matches “${trimmed}”` : `Nothing under “${reminderFilters[filter]}”`}
-          description={trimmed ? "Try another name or a word from the note." : "Choose All to see everything."}
+          description={trimmed ? "Try another name, an amount, a mobile number or a word from the note." : "Choose All to see everything."}
        >
           <Button variant="outline" className="h-11 px-4 md:h-9" onClick={() => { setQuery(""); setFilter("all"); }}>
             Show all
@@ -259,7 +263,6 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
             />
           )}
           {allDone && !hasDebts && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
-          {cardBills.length > 0 && <BillAlerts bills={cardBills} show={showAmounts} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />}
           {reminderStatusIds.map((status) => (
             <Fragment key={status}>
               {status === "upcoming" && <ExpiringSection items={expiring} />}
@@ -273,6 +276,9 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
                 onEdit={(reminder) => openForm(reminder.id)}
                 onDelete={requestDelete}
                 debts={filter === "all" && !trimmed && status !== "completed" ? dueDebts[status] : undefined}
+                cardBills={cardBills.filter((bill) => cardBillStatus(bill) === status)}
+                onMarkPaid={billing.onMarkPaid}
+                onAddBill={billing.onAddBill}
                 show={showAmounts}
               />
             </Fragment>
@@ -292,6 +298,10 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         onNotifyChange={changeNotify}
         onEdit={(reminder) => openForm(reminder.id)}
         onDelete={requestDelete}
+        onNavigate={() => {
+          leaving.current = Boolean(initialId || startAdding);
+          setSelected((current) => ({ ...current, open: false }));
+        }}
       />
       <FormOverlay
         key={`form-${form.key}`}

@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { daysUntil, formatDate } from "@/lib/format";
 import { needsAttention, type Renewal } from "@/lib/vehicles";
 
-type RenewalsStripProps = { renewals: Renewal[]; onEdit?: () => void } & React.ComponentProps<"section">;
+type RenewalsStripProps = { renewals: Renewal[]; onEdit?: (key: Renewal["key"]) => void } & React.ComponentProps<"section">;
 
 const shortLabel: Record<Renewal["key"], string> = { insurance: "Insurance", puc: "PUC", registration: "RC", service: "Service" };
 
@@ -54,7 +54,7 @@ export function RenewalsStrip({ renewals, onEdit, className, ...props }: Renewal
               {onEdit ? (
                 <button
                   type="button"
-                  onClick={onEdit}
+                  onClick={() => onEdit(renewal.key)}
                   aria-label={`Update ${description}`}
                   className={cn(tileClass, "outline-none transition-colors duration-150 hover:border-foreground/15 focus-visible:ring-2 focus-visible:ring-ring")}
                 >

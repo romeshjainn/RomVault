@@ -1,8 +1,13 @@
 "use client";
 
+import { ContactRowMenu } from "@/components/contacts/contact-row-menu";
+import { useCopy } from "@/lib/use-copy";
+import { MISSING_LINK_MS } from "@/lib/credentials";
+import { SearchField } from "@/components/common/search-field";
+import { SectionHeading } from "@/components/common/section-heading";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Contact as ContactIcon, Plus, Search, SearchX, X } from "lucide-react";
+import { Contact as ContactIcon, Plus, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { haptic } from "@/lib/haptics";
 import type { Contact, ContactKind } from "@/lib/types";
@@ -12,7 +17,6 @@ import { plural } from "@/lib/format";
 import { relatedOf } from "@/lib/relations";
 import { useRelationIndex } from "@/components/relations/use-relations";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/common/empty-state";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { SegmentedControl } from "@/components/common/segmented-control";
@@ -25,12 +29,15 @@ import { contactKinds, digitsOf, sortContacts } from "@/components/contacts/cont
 type Filter = "all" | ContactKind;
 type ContactsViewProps = { initialId?: string; startAdding?: boolean };
 
-const MISSING_LINK_MS = 2_000;
 const kinds: ContactKind[] = ["email", "phone"];
 
 export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   const vault = useVault();
-  const { contacts, profile, actions } = vault;
+  const { profile, actions } = vault;
+  const contacts = useMemo(
+    () => vault.contacts.map((c) => ({ ...c, primary: c.id === (c.kind === "email" ? profile.emailId : profile.phoneId) || undefined })),
+    [vault.contacts, profile.emailId, profile.phoneId]
+  );
   const linked = initialId && contacts.some((c) => c.id === initialId) ? initialId : null;
 
   const [query, setQuery] = useState("");
@@ -107,6 +114,8 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   const selected = contacts.find((c) => c.id === selectedId) ?? null;
   useTrackAccess("contacts", selected?.id, detailOpen);
 
+  const { copy } = useCopy();
+
   function openDetail(contact: Contact) {
     setSelectedId(contact.id);
     setDetailOpen(true);
@@ -121,7 +130,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   }
 
   function applyPrimary(contact: Contact) {
-    contacts
+    vault.contacts
       .filter((c) => c.kind === contact.kind && c.id !== contact.id && c.primary)
       .forEach((c) => actions.save("contacts", { ...c, primary: undefined }));
     if (contact.kind === "email") actions.updateProfile({ emailId: contact.id });
@@ -152,7 +161,6 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
     const description = [
       uses.length > 0 && `Removed from ${uses.map((use) => use.label).join(", ")}`,
       links > 0 && `${plural(links, "linked item")} unlinked`,
-      contact.primary && `No primary ${contactKinds[contact.kind].short} until you pick another`,
     ]
       .filter(Boolean)
       .join(". ");
@@ -210,7 +218,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
       <div className="space-y-4">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight md:text-lg">Emails & mobile numbers</h2>
+            <SectionHeading>Emails & mobile numbers</SectionHeading>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {plural(counts.email, "email")} · {plural(counts.phone, "mobile number")}
             </p>
@@ -223,28 +231,14 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
         </div>
 
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative md:flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by address, number or label"
-              aria-label="Search emails and mobile numbers"
-              className="h-11 bg-card pr-11 pl-9 md:pr-9 text-base md:h-9 md:text-sm [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute inset-y-0 right-0 my-auto size-11 text-muted-foreground active:not-aria-[haspopup]:translate-y-0 md:right-1 md:size-7"
-              >
-                <X aria-hidden />
-              </Button>
-            )}
-          </div>
+          <SearchField
+            shortcut
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search by address, number or label"
+            aria-label="Search emails and mobile numbers"
+            containerClassName="md:flex-1"
+          />
           <SegmentedControl
             label="Filter by type"
             value={filter}
@@ -276,7 +270,18 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
             items.length > 0 ? (
               <ContactGroup key={kind} title={contactKinds[kind].group} meta={q ? undefined : "Primary first"}>
                 {items.map((contact) => (
-                  <ContactRow key={contact.id} contact={contact} usedBy={usedByCount(contact)} onOpen={() => openDetail(contact)} />
+                  <ContactRow key={contact.id} contact={contact} usedBy={usedByCount(contact)}
+                    onOpen={() => openDetail(contact)}
+                    menu={
+                      <ContactRowMenu
+                        name={`${contact.label} ${contactKinds[contact.kind].noun}`}
+                        onCopy={() => void copy(contact.value, contactKinds[contact.kind].noun)}
+                        onMakePrimary={contact.primary ? undefined : () => makePrimary(contact)}
+                        onEdit={() => openForm(contact)}
+                        onDelete={isProfileContact(vault, contact.id) ? undefined : () => requestDelete(contact)}
+                      />
+                    }
+                  />
                 ))}
               </ContactGroup>
             ) : (

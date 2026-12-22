@@ -7,6 +7,8 @@ import { daysUntil, formatShortDate, todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Amount } from "@/components/money/amount";
+import { debtProgress } from "@/lib/money";
+import { useVault } from "@/lib/vault-store";
 
 type DebtListProps = {
   debts: Debt[];
@@ -28,11 +30,13 @@ function dueText(dueDate: string) {
 }
 
 export function DebtList({ debts, show, onEdit, onPay, onSettle, onDelete, className }: DebtListProps) {
+  const { transactions } = useVault();
   return (
     <ul className={cn("divide-y", className)}>
       {debts.map((debt) => {
         const due = debt.dueDate ? dueText(debt.dueDate) : null;
         const receiving = debt.direction === "owed-to-me";
+        const progress = debtProgress(debt, transactions);
         return (
           <li key={debt.id} className="flex min-h-14 items-center gap-1 pr-2 pl-4 md:pl-5">
             <button
@@ -47,6 +51,17 @@ export function DebtList({ debts, show, onEdit, onPay, onSettle, onDelete, class
                   <span className={cn("block truncate text-xs text-muted-foreground", due?.late && "font-medium text-destructive")}>
                     {[due?.text, debt.note].filter(Boolean).join(" · ")}
                   </span>
+                )}
+                {progress && (
+                  <span className="block text-xs text-muted-foreground">
+                    <Amount value={debt.amount} show={show} /> left of <Amount value={progress.total} show={show} />
+                  </span>
+                )}
+                {progress && show && (
+                  <svg viewBox="0 0 100 2" preserveAspectRatio="none" className="mt-1 block h-0.5 w-full" aria-hidden>
+                    <rect width="100" height="2" className="fill-muted" />
+                    <rect width={(progress.paid / progress.total) * 100} height="2" className="fill-primary" />
+                  </svg>
                 )}
               </span>
               <span className="shrink-0 text-right">

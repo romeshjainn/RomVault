@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { toast } from "sonner";
 import {
+  planPayCardBill,
   planPfAdjustment,
   planPfContribution,
   planReceiveSalary,
@@ -10,6 +11,7 @@ import {
   planSettleDebt,
   planTransfer,
   planUndo,
+  type CardBillInput,
   type FinancePlan,
   type FinanceState,
   type PfAdjustmentInput,
@@ -37,6 +39,7 @@ export type Finance = {
   saveDebt: (debt: Debt) => Promise<FinanceResult>;
   settleDebt: (input: SettleInput) => Promise<FinanceResult>;
   transfer: (input: TransferInput) => Promise<FinanceResult>;
+  payCardBill: (input: CardBillInput) => Promise<FinanceResult>;
 };
 
 type Actions = Pick<ReturnType<typeof useVault>["actions"], "settlePending" | "flush" | "commitSaved" | "remove">;
@@ -114,6 +117,7 @@ export function createFinance(actions: Actions): Finance {
     saveDebt: (debt) => act("debt", debt, (state, at) => planSaveDebt(state, debt, at)),
     settleDebt: (input) => act("settle", input, (state, at) => planSettleDebt(state, input, at)),
     transfer: (input) => act("transfer", input, (state, at) => planTransfer(state, input, at)),
+    payCardBill: (input) => act("card-bill", input, (state, at) => planPayCardBill(state, input, at)),
   };
 }
 

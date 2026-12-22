@@ -21,6 +21,9 @@ import { PaymentCard } from "@/components/cards/payment-card";
 import { CardBack } from "@/components/cards/card-back";
 import { useCardReveal } from "@/components/cards/use-card-reveal";
 import { FlipCard } from "@/components/finance/flip-card";
+import { CardList } from "@/components/finance/card-list";
+import { CardViewSwitch, type CardView } from "@/components/finance/card-view-switch";
+import { BankMark } from "@/components/cards/bank-mark";
 import { DebitCardDetails } from "@/components/debit-cards/debit-card-details";
 import { DEBIT_CARD_FORM_ID, DebitCardForm } from "@/components/debit-cards/debit-card-form";
 import { RevealedForm } from "@/components/cards/revealed-form";
@@ -40,9 +43,11 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
   const router = useRouter();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const reveal = useCardReveal("debitCards");
+  const [view, setView] = useState<CardView>("cards");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<DebitCard | undefined>();
+  const [openMore, setOpenMore] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
 
@@ -54,6 +59,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     setPrevStartAdding(startAdding);
     if (startAdding) {
       setEditing(undefined);
+      setOpenMore(false);
       setFormKey((key) => key + 1);
       setFormOpen(true);
     }
@@ -74,8 +80,9 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     expired > 0 && `${expired} expired`,
   ].filter(Boolean);
 
-  function openForm(card?: DebitCard) {
+  function openForm(card?: DebitCard, more = false) {
     setEditing(card);
+    setOpenMore(more);
     setFormKey((key) => key + 1);
     setFormOpen(true);
   }
@@ -111,7 +118,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         submitLabel={editing ? "Save changes" : "Add card"}
       >
         <RevealedForm key={`${editing?.id ?? "new"}-${formKey}`} collection="debitCards" id={editing?.id} label="card" onFailed={() => setFormOpen(false)}>
-          {(saved) => <DebitCardForm card={saved} accounts={accounts} defaultAccountId={accountId} onSave={handleSave} />}
+          {(saved) => <DebitCardForm card={saved} accounts={accounts} defaultAccountId={accountId} openMore={openMore} onSave={handleSave} />}
         </RevealedForm>
       </FormOverlay>
     </>
@@ -148,12 +155,42 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
             {plural(cards.length, "card")} · {status.length > 0 ? status.join(" · ") : "all valid"}
           </p>
         </div>
-        <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
-          <Plus aria-hidden />
-          Add card
-        </Button>
+        <div className="flex gap-2">
+          <CardViewSwitch
+            value={view}
+            count={cards.length}
+            onChange={(next) => {
+              reveal.hide();
+              setView(next);
+            }}
+          />
+          <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
+            <Plus aria-hidden />
+            Add card
+          </Button>
+        </div>
       </div>
 
+      {view === "list" ? (
+      <CardList
+        items={cards}
+        selectedId={selected.id}
+        onSelect={setSelectedId}
+        getId={(card) => card.id}
+        label="Your debit cards"
+        getRow={(card) => {
+          const face = faceOf(card, accounts);
+          const expiry = getCardExpiry(card.expiry);
+          const ending = lastFour(card.number);
+          return {
+            leading: <BankMark bank={face.bank} bankName={face.bankName} size="sm" />,
+            title: nameOf(card, accounts),
+            meta: [face.bankName, ending && `•••• ${ending}`].filter(Boolean).join(" · "),
+            value: expiry && <span className={expiry.tone === "valid" ? "text-muted-foreground" : expiryTextClass[expiry.tone]}>{expiry.tone === "valid" ? card.expiry : expiry.label}</span>,
+          };
+        }}
+      />
+      ) : (
       <FlipCard
         items={cards}
         selectedId={selected.id}
@@ -185,6 +222,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
           );
         }}
       />
+      )}
 
       <DebitCardDetails
         key={selected.id}
@@ -193,6 +231,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         name={nameOf(selected, accounts)}
         account={byId(accounts, selected.accountId)}
         onEdit={() => openForm(selected)}
+        onAddMissing={() => openForm(selected, true)}
         onDelete={() => handleDelete(selected)}
       />
       {overlays}

@@ -198,7 +198,7 @@ function ChangeMasterPasswordOverlay({ onOpenChange }: Omit<DialogProps, "open">
           ) : (
             <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
               Vault then locks this device and signs out every other one. Use the new password from then on. Your recovery key
-              keeps working. Vault can&apos;t recover a forgotten master password.
+              keeps working. If biometric unlock is on, confirm it once more when asked, or it turns off. Vault can&apos;t recover a forgotten master password.
             </p>
           )}
         </div>

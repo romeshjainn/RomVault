@@ -99,6 +99,23 @@ function sameString(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+const GATE_CACHE_SIZE = 8;
+const gateVerifiers = new Map<string, Promise<string>>();
+
+export function gateVerifierFor(candidate: string, kdf: KdfParams): Promise<string> {
+  const key = JSON.stringify([candidate, kdf.salt, kdf.memoryKiB, kdf.iterations, kdf.parallelism]);
+  const saved = gateVerifiers.get(key);
+  if (saved) return saved;
+  const next = loginVerifierFor(candidate, kdf);
+  gateVerifiers.set(key, next);
+  next.catch(() => gateVerifiers.delete(key));
+  for (const oldest of gateVerifiers.keys()) {
+    if (gateVerifiers.size <= GATE_CACHE_SIZE) break;
+    gateVerifiers.delete(oldest);
+  }
+  return next;
+}
+
 export async function matchesGate(input: {
   secret: string;
   birthdate: string;
@@ -108,7 +125,7 @@ export async function matchesGate(input: {
 }): Promise<boolean> {
   let matched = false;
   for (const candidate of gateCandidates(input.birthdate, input.timeZone, input.now)) {
-    const expected = input.kdf ? await loginVerifierFor(candidate, input.kdf) : candidate;
+    const expected = input.kdf ? await gateVerifierFor(candidate, input.kdf) : candidate;
     if (sameString(expected, input.secret)) matched = true;
   }
   return matched;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, CreditCard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IMPORTANT_DATES_HREF } from "@/lib/important-dates";
 import { Amount } from "@/components/money/amount";
@@ -9,6 +9,7 @@ import { ATTENTION_LIMIT, type AttentionItem, type AttentionTone } from "@/compo
 type AttentionListProps = {
   items: AttentionItem[];
   show: boolean;
+  billsDue?: boolean;
   className?: string;
 };
 
@@ -18,7 +19,7 @@ const detailTone: Record<AttentionTone, string> = {
   neutral: "text-muted-foreground",
 };
 
-export function AttentionList({ items, show, className }: AttentionListProps) {
+export function AttentionList({ items, show, billsDue = false, className }: AttentionListProps) {
   const visible = items.slice(0, ATTENTION_LIMIT);
   const hidden = items.length - visible.length;
 
@@ -37,8 +38,8 @@ export function AttentionList({ items, show, className }: AttentionListProps) {
     >
       {visible.length === 0 ? (
         <p className="flex min-h-14 items-center gap-2.5 rounded-xl border bg-card px-4 text-sm text-muted-foreground shadow-card">
-          <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
-          All caught up
+          {billsDue ? <CreditCard className="size-5 shrink-0 text-cat-card" aria-hidden /> : <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />}
+          {billsDue ? "Only card bills need attention. They're listed below." : "All caught up"}
         </p>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-card">

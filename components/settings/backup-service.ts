@@ -13,6 +13,7 @@ import {
   type RestoreReport,
   type RestoreWriter,
 } from "@/lib/backup";
+import { saveObjectUrl } from "@/components/files/save-file";
 import { downloadAttachmentCiphertext, storeEncryptedAttachment } from "@/lib/files/attachments";
 import type { AttachmentBlobCache } from "@/lib/files/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
@@ -259,14 +260,11 @@ export async function restoreFromBackup(options: RestoreOptions): Promise<Restor
   return report;
 }
 
-export function downloadTextFile(text: string, filename: string, type: string) {
+export async function downloadTextFile(text: string, filename: string, type: string): Promise<boolean> {
   const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  try {
+    return await saveObjectUrl(url, filename);
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 }

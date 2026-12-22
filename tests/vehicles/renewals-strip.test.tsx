@@ -61,6 +61,7 @@ describe("RenewalsStrip", () => {
     expect(tiles[2].querySelector("button")!.className).not.toMatch(/text-(destructive|warning|urgent|info)/);
     await act(async () => tiles[1].querySelector("button")!.click());
     expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith("puc");
   });
 
   it("marks PUC exempt for electric vehicles", async () => {

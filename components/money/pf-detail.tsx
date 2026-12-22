@@ -37,7 +37,7 @@ function Stat({ label, value, show }: { label: string; value: number; show: bool
 
 function Body({ holding, show, onContribute, onAdjust }: { holding: Holding; show: boolean; onContribute: () => void; onAdjust: () => void }) {
   const state = useVault();
-  const { balance, employee, employer, contributions, adjustments } = pfSummary(state, holding.id);
+  const { balance, employee, employer, other, contributions, adjustments } = pfSummary(state, holding.id);
   const history = [...contributions, ...adjustments].sort(byNewest);
 
   return (
@@ -51,6 +51,7 @@ function Body({ holding, show, onContribute, onAdjust }: { holding: Holding; sho
       <dl className="grid grid-cols-2 gap-3 rounded-lg border p-3">
         <Stat label="Your contributions" value={employee} show={show} />
         <Stat label="Employer contributions" value={employer} show={show} />
+        {other !== 0 && <Stat label="Interest, opening balance and adjustments" value={other} show={show} />}
       </dl>
       {(holding.pf?.uan || holding.pf?.employer) && (
         <dl className="grid grid-cols-2 gap-3 text-sm">

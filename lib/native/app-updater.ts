@@ -1,3 +1,4 @@
+import { loadNativePlugin } from "@/lib/native/bridge";
 import { getNativeInfo } from "@/lib/ota/native";
 
 export type NativeRelease = { versionName: string; versionCode: number; notes?: string; sizeBytes?: number };
@@ -51,9 +52,8 @@ export function newerRelease(value: unknown, installedBuild: number): NativeRele
 async function loadUpdater(): Promise<{ updater: AppUpdaterPlugin; build: number } | null> {
   const info = await getNativeInfo();
   if (!info) return null;
-  const { Capacitor, registerPlugin } = await import("@capacitor/core");
-  if (!Capacitor.isPluginAvailable("AppUpdater")) return null;
-  return { updater: registerPlugin<AppUpdaterPlugin>("AppUpdater"), build: info.build };
+  const loaded = await loadNativePlugin<AppUpdaterPlugin>("AppUpdater");
+  return loaded && { updater: loaded.plugin, build: info.build };
 }
 
 export async function checkNativeRelease(): Promise<NativeRelease | null> {

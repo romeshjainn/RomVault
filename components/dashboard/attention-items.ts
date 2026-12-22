@@ -128,7 +128,7 @@ export function getAttentionItems(input: AttentionInput): AttentionItem[] {
       key: "passwords",
       title: plural(input.atRiskPasswords, "weak or reused password"),
       detail: "Change them",
-      href: "/passwords",
+      href: "/passwords?filter=attention",
       icon: KeyRound,
       tint: "text-cat-password",
       tone: "neutral",

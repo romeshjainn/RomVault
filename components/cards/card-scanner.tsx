@@ -17,7 +17,6 @@ export function CardScanner({ onScan }: CardScannerProps) {
   const [engine, setEngine] = useState<CardScanEngine | null>(null);
 
   useEffect(() => {
-    if (typeof Worker !== "undefined") engineRef.current = new CardScanEngine();
     return () => {
       engineRef.current?.close();
       engineRef.current = null;

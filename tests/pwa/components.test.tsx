@@ -40,6 +40,19 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+describe("SyncStatus with an offline copy", () => {
+  const label = (lastSyncAt?: string) => {
+    act(() => root.render(<SyncStatus status={{ ...base, offlineReady: true, lastSyncAt }} onRetry={() => undefined} />));
+    return host.querySelector("button")!.getAttribute("aria-label");
+  };
+
+  it("only says synced after a recent download", () => {
+    expect(label(new Date().toISOString())).toContain("Sync status: Synced.");
+    expect(label(new Date(Date.now() - 60 * 60_000).toISOString())).toContain("Sync status: Saved.");
+    expect(label()).toContain("Sync status: Saved.");
+  });
+});
+
 describe("syncIndicatorState", () => {
   it("maps engine status and connectivity to indicator states", () => {
     expect(syncIndicatorState(base, true)).toBe("synced");

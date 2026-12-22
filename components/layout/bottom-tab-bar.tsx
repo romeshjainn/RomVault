@@ -5,7 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isActivePath, navItemByHref, sectionAddItem } from "@/lib/nav";
+import { plural } from "@/lib/format";
+import { dueReminders } from "@/lib/important-dates";
+import { hidesSectionAdd, isActivePath, navItemByHref, sectionAddItem } from "@/lib/nav";
+import { useVault } from "@/lib/vault-store";
+import { useNow } from "@/components/important-dates/use-now";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { MobileNavSheet } from "@/components/layout/mobile-nav";
 
@@ -33,6 +37,8 @@ const addClass =
 
 export function BottomTabBar() {
   const pathname = usePathname();
+  const { reminders } = useVault();
+  const due = dueReminders(reminders, useNow()).length;
 
   const renderTab = (tab: (typeof tabs)[number]) => {
     const active = tab.match.some((href) => isActivePath(pathname, href));
@@ -58,7 +64,7 @@ export function BottomTabBar() {
   const sectionAdd = sectionAddItem(pathname);
   const atTop = useSyncExternalStore(subscribeScroll, getAtTop, getServerAtTop);
   const extended = Boolean(sectionAdd) && atTop;
-  const hideAdd = pathname.startsWith("/settings") || pathname.startsWith("/money/update");
+  const hideAdd = hidesSectionAdd(pathname);
 
   return (
     <>
@@ -92,10 +98,18 @@ export function BottomTabBar() {
       <ul className="grid grid-cols-5">
         {tabs.map(renderTab)}
         <li>
-          <MobileNavSheet>
-            <button type="button" className={cn(tabClass, moreActive && "font-semibold text-foreground")}>
-              <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150", moreActive && "bg-primary/10 text-primary")}>
+          <MobileNavSheet dueCount={due}>
+            <button type="button" aria-label={due > 0 ? `More, ${plural(due, "reminder")} due` : undefined} className={cn(tabClass, moreActive && "font-semibold text-foreground")}>
+              <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150", moreActive && "bg-primary/10 text-primary")}>
                 <Menu className="size-5" aria-hidden />
+                {due > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-xs leading-none font-semibold text-background tabular-nums ring-2 ring-card"
+                  >
+                    {due > 9 ? "9+" : due}
+                  </span>
+                )}
               </span>
               More
             </button>

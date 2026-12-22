@@ -145,6 +145,21 @@ describe("vault store hydration", () => {
     expect(engine.started).toBe(true);
   });
 
+  it("keeps the same state and meta when only the sync status changes", async () => {
+    const key = await generateVaultKey();
+    const { store } = await setup([await encryptedRow(key, "bankAccounts", account("acc-1"))], { key });
+    await store.hydrate();
+    const before = store.getSnapshot();
+    await store.retry();
+    const after = store.getSnapshot();
+    expect(after).not.toBe(before);
+    expect(after.state).toBe(before.state);
+    expect(after.meta).toBe(before.meta);
+    store.save("bankAccounts", { ...before.state.bankAccounts[0], nickname: "Changed" });
+    expect(store.getSnapshot().state).not.toBe(before.state);
+    expect(store.getSnapshot().meta["acc-1"]).not.toBe(before.meta["acc-1"]);
+  });
+
   it("works with an empty vault and provides default profile and preferences", async () => {
     const { store } = await setup();
     await store.hydrate();

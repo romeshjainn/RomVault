@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { daysUntil, expiryTone, formatDate, formatNumber, plural, todayIso, needsRenewal, type ExpiryTone } from "@/lib/format";
+import { reminderWindow } from "@/lib/document-types";
 import {
   formatMoneyInput,
   formatRegistration,
@@ -32,6 +33,7 @@ import type {
   DocumentFieldSpec,
   FuelType,
   Vehicle,
+  VaultDocument,
   VehicleDocument,
   VehicleDocumentKind,
   VehicleTone,
@@ -130,21 +132,35 @@ export type Renewal = {
   status: string;
 };
 
-function describe(date: string | undefined, kind: "expiry" | "service"): Pick<Renewal, "tone" | "status"> {
+function describe(date: string | undefined, kind: "expiry" | "service", windowDays?: number): Pick<Renewal, "tone" | "status"> {
   const service = kind === "service";
   if (!date) return { tone: "missing", status: "Not added" };
   const days = daysUntil(date);
   if (days < 0) return { tone: "expired", status: service ? `Overdue by ${plural(-days, "day")}` : `Expired ${plural(-days, "day")} ago` };
-  const tone = expiryTone(days);
+  const tone = windowDays !== undefined && days > windowDays ? "valid" : expiryTone(days, windowDays);
   if (tone !== "valid") return { tone, status: days === 0 ? (service ? "Due today" : "Expires today") : `${plural(days, "day")} left` };
   return { tone: "valid", status: `${service ? "Due" : "Valid till"} ${formatDate(date)}` };
 }
 
-export function getRenewals(vehicle: Vehicle): Renewal[] {
+export function linkedInsuranceDocument(vehicle: Vehicle, documents: VaultDocument[] = []) {
+  const date = vehicle.insurance.validTill;
+  if (!date) return undefined;
+  return documents.find(
+    (doc) =>
+      doc.type === "insurance" &&
+      doc.expiresOn === date &&
+      (vehicle.links?.some((link) => link.collection === "documents" && link.id === doc.id) ||
+        doc.links?.some((link) => link.collection === "vehicles" && link.id === vehicle.id))
+  );
+}
+
+export function getRenewals(vehicle: Vehicle, documents?: VaultDocument[]): Renewal[] {
   const { insurance, puc, registration, service } = vehicle;
+  const linked = linkedInsuranceDocument(vehicle, documents);
+  const insuranceWindow = linked && reminderWindow(linked);
 
   return [
-    { key: "insurance", label: "Insurance", icon: ShieldCheck, date: insurance.validTill || undefined, detail: insurance.provider || undefined, ...describe(insurance.validTill, "expiry") },
+    { key: "insurance", label: "Insurance", icon: ShieldCheck, date: insurance.validTill || undefined, detail: insurance.provider || undefined, ...describe(insurance.validTill, "expiry", insuranceWindow) },
     vehicle.fuel === "Electric"
       ? { key: "puc", label: "PUC", icon: Leaf, detail: "Electric vehicles are exempt", tone: "exempt", status: "Not required" }
       : { key: "puc", label: "PUC", icon: Leaf, date: puc?.validTill || undefined, detail: puc?.centre || undefined, ...describe(puc?.validTill, "expiry") },
@@ -258,10 +274,10 @@ export const vehicleFieldSections = {
   make: "main",
   model: "main",
   registrationNumber: "main",
-  chassisNumber: "main",
-  engineNumber: "main",
-  owner: "main",
-  policyNumber: "main",
+  chassisNumber: "registration",
+  engineNumber: "registration",
+  owner: "registration",
+  policyNumber: "insurance",
   registrationValidTill: "main",
   insuranceValidTill: "main",
   pucValidTill: "main",

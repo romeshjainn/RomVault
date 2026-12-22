@@ -24,6 +24,10 @@ export function withBankBalance(account: BankAccount, balance: number | undefine
   return { ...account, balance, ...track(account, account.balance, balance, at) };
 }
 
+export function confirmBalance<T extends BalanceTracking>(item: T, at = nowIso()): T {
+  return { ...item, balanceUpdatedOn: at };
+}
+
 export function withPostedBalance(account: BankAccount, balance: number, at = nowIso()): BankAccount {
   if (account.balance === undefined || sameAmount(account.balance, balance)) return account;
   return { ...account, balance, balanceHistory: track(account, account.balance, balance, at).balanceHistory };

@@ -77,9 +77,11 @@ describe("classifyRequest", () => {
     expect(classifyRequest(req("/", { headers: { "next-action": "abc" } }), ORIGIN)).toBe("bypass");
   });
 
-  it("uses the static strategy only for build assets and icons", () => {
+  it("uses the static strategy only for build assets, icons and PDF decoders", () => {
     expect(classifyRequest(req("/_next/static/chunks/app.js", { mode: "no-cors", destination: "script" }), ORIGIN)).toBe("static");
     expect(classifyRequest(req("/_next/static/css/app.css", { mode: "no-cors", destination: "style" }), ORIGIN)).toBe("static");
+    expect(classifyRequest(req("/pdfjs/wasm/openjpeg.wasm", { mode: "cors", destination: "" }), ORIGIN)).toBe("static");
+    expect(classifyRequest(req("/ocr/worker.min.js", { mode: "cors", destination: "" }), ORIGIN)).toBe("bypass");
     expect(classifyRequest(req("/icons/icon-192.png", { mode: "no-cors", destination: "image" }), ORIGIN)).toBe("static");
     expect(classifyRequest(req("/favicon.ico", { mode: "no-cors", destination: "image" }), ORIGIN)).toBe("static");
     expect(classifyRequest(req("/_next/image?url=x", { mode: "no-cors", destination: "image" }), ORIGIN)).toBe("bypass");

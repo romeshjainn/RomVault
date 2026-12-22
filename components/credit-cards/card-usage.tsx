@@ -2,18 +2,15 @@
 
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
 import { cardEntry } from "@/lib/money";
-import { CREDIT_LIMIT_MAX, amount, availableOf, utilizationOf, utilizationTone } from "@/lib/credit-cards";
-import { Progress } from "@/components/ui/progress";
+import { CREDIT_LIMIT_MAX, amount, availableOf, utilizationOf } from "@/lib/credit-cards";
+import { UtilizationMeter } from "@/components/credit-cards/utilization-meter";
 import { Amount } from "@/components/money/amount";
 import { BalanceInput } from "@/components/money/balance-input";
 import { useUpdateBalance } from "@/components/money/use-update-balance";
 
 type CardUsageProps = { card: CreditCard; show: boolean };
-
-const toneBar = { low: "*:bg-success", medium: "*:bg-warning", high: "*:bg-destructive" };
 
 export function CardUsage({ card, show }: CardUsageProps) {
   const { updateBalance } = useUpdateBalance();
@@ -21,7 +18,6 @@ export function CardUsage({ card, show }: CardUsageProps) {
   const entry = cardEntry(card);
   const hasLimit = card.creditLimit > 0;
   const used = utilizationOf(card);
-  const percent = Math.min(100, Math.max(0, used));
 
   return (
     <section aria-label={`${card.nickname} usage`} className="space-y-2">
@@ -61,15 +57,7 @@ export function CardUsage({ card, show }: CardUsageProps) {
       </div>
 
       {hasLimit && (
-        <Progress
-          value={percent}
-          aria-label={`${card.nickname} credit used`}
-          getValueLabel={() => `${Math.round(used)}% of limit used`}
-          className={cn(
-            "h-1.5 *:rounded-full *:duration-250 *:ease-out-quart motion-reduce:*:transition-none",
-            toneBar[utilizationTone(percent)]
-          )}
-        />
+        <UtilizationMeter value={used} label={`${card.nickname} credit used`} />
       )}
 
       {hasLimit && (

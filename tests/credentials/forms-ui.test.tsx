@@ -245,7 +245,7 @@ describe("CredentialForm", () => {
     for (const id of ["credential-url", "credential-name", "credential-username", "credential-password", "credential-two-factor", "credential-category", "credential-favorite", "credential-notes", "credential-custom-fields"]) {
       expect(document.getElementById(id)).not.toBeNull();
     }
-    expect(el('[role="group"][aria-labelledby="credential-recovery-label"]').textContent).toContain("me@example.com");
+    expect(el('[role="group"][aria-labelledby="credential-contacts-label"]').textContent).toContain("Add contact");
   });
 
   it("reveals where two-factor codes go only when two-factor is on and saves it", async () => {
@@ -265,11 +265,11 @@ describe("CredentialForm", () => {
     const existing = credential("pw1", { recoveryContactId: "ct-mail", twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
     const onSave = await renderCredentialForm({ credential: existing, contacts: [mail, phone] });
     expect(el("#credential-two-factor-target")).not.toBeNull();
-    const recovery = el('[role="group"][aria-labelledby="credential-recovery-label"]');
+    const recovery = el('[role="group"][aria-labelledby="credential-contacts-label"]');
     expect(recovery.textContent).toContain("me@example.com");
-    const add = [...recovery.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Add another");
+    const add = [...recovery.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Add contact");
     await act(async () => add?.click());
-    expect(recovery.querySelectorAll('[role="combobox"]').length).toBe(2);
+    expect(recovery.querySelectorAll('[aria-label^="Contact "]').length).toBe(2);
     await submit(CREDENTIAL_FORM_ID);
     const saved = onSave.mock.calls[0][0] as Credential;
     expect(saved).toMatchObject({ recoveryContactIds: ["ct-mail"], twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
@@ -281,26 +281,28 @@ describe("CredentialForm", () => {
     const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio" });
     const existing = credential("pw1", { username: "+91 98765 43210", contactId: "ct-phone", emailContactIds: ["ct-mail"] });
     const onSave = await renderCredentialForm({ credential: existing, contacts: [mail, phone] });
-    expect(el('[role="group"][aria-labelledby="credential-emails-label"]').textContent).toContain("me@example.com");
-    expect(el("#credential-phone").textContent).toContain("+91 98765 43210");
+    expect(el('[role="group"][aria-labelledby="credential-contacts-label"]').textContent).toContain("me@example.com");
+    expect(el('[role="group"][aria-labelledby="credential-contacts-label"]').textContent).toContain("+91 98765 43210");
     await submit(CREDENTIAL_FORM_ID);
     expect(onSave.mock.calls[0][0]).toMatchObject({ emailContactIds: ["ct-mail"], phoneContactId: "ct-phone" });
   });
 
-  it("preselects the primary number on a new login and keeps None on a login saved without one", async () => {
+  it("suggests the primary number without linking it until tapped", async () => {
     const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio", primary: true });
     const onSave = await renderCredentialForm({ contacts: [phone] });
-    expect(el("#credential-phone").textContent).toContain("+91 98765 43210");
     await type(el("#credential-name"), "Bank");
     await type(el("#credential-password"), "Zq8!mR2#vL9@pW4$");
     await submit(CREDENTIAL_FORM_ID);
-    expect(onSave.mock.calls[0][0]).toMatchObject({ phoneContactId: "ct-phone", emailContactIds: [] });
+    expect(onSave.mock.calls[0][0]).toMatchObject({ phoneContactId: null, emailContactIds: [] });
+    const chip = [...document.querySelectorAll("button")].find((button) => button.textContent === phone.value);
+    await act(async () => chip?.click());
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[1][0]).toMatchObject({ phoneContactId: "ct-phone" });
   });
 
-  it("shows None for the mobile number when a login was saved without one", async () => {
+  it("keeps a login without a number when it was saved without one", async () => {
     const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio", primary: true });
     const onSave = await renderCredentialForm({ credential: credential("pw1", { phoneContactId: null }), contacts: [phone] });
-    expect(el("#credential-phone").textContent).toContain("None");
     await submit(CREDENTIAL_FORM_ID);
     expect(onSave.mock.calls[0][0]).toMatchObject({ phoneContactId: null });
   });

@@ -28,14 +28,10 @@ type AttentionEntry = { kind: "document"; doc: VaultDocument; days: number } | {
 const listClass = "flex flex-col gap-2.5";
 const headingClass = "mb-2.5 flex items-center gap-2 text-sm font-semibold tracking-tight";
 
-export function needsAttention(doc: VaultDocument) {
-  return needsDocumentRenewal(doc) || missingParts(doc).length > 0;
-}
-
 export function attentionEntries(documents: VaultDocument[], vehicleAlerts: ExpiringItem[]): AttentionEntry[] {
   const docs = documents
-    .filter((doc) => !isPinned(doc) && needsAttention(doc))
-    .map((doc): AttentionEntry => ({ kind: "document", doc, days: needsDocumentRenewal(doc) ? documentExpiryStatus(doc)!.days : Number.MAX_SAFE_INTEGER }));
+    .filter((doc) => !isPinned(doc) && needsDocumentRenewal(doc))
+    .map((doc): AttentionEntry => ({ kind: "document", doc, days: documentExpiryStatus(doc)!.days }));
   const vehicles = vehicleAlerts.map((item): AttentionEntry => ({ kind: "vehicle", item, days: item.status.days }));
   return [...docs, ...vehicles].map((entry, index) => ({ entry, index })).sort((a, b) => a.entry.days - b.entry.days || a.index - b.index).map(({ entry }) => entry);
 }
@@ -53,7 +49,15 @@ export function DocumentList({ documents, layout, vehicleAlerts = [], selectedId
     />
   );
 
-  if (layout === "plain") return <ul className={listClass}>{documents.map(row)}</ul>;
+  if (layout === "plain")
+    return (
+      <ul className={listClass}>
+        {documents.map(row)}
+        {vehicleAlerts.map((item) => (
+          <VehicleAlertRow key={item.id} item={item} />
+        ))}
+      </ul>
+    );
 
   const toggle = (set: string) => setOpenSets((sets) => (sets.includes(set) ? sets.filter((entry) => entry !== set) : [...sets, set]));
 
@@ -61,6 +65,7 @@ export function DocumentList({ documents, layout, vehicleAlerts = [], selectedId
     groupDocumentSets(docs).map(({ set, docs: members }) => {
       if (!set) return row(members[0]);
       const open = openSets.includes(set);
+      const incomplete = members.filter((doc) => missingParts(doc).length > 0).length;
       return (
         <li key={`set:${set}`} className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-card">
           <div className="relative flex min-w-0 items-center gap-3 py-3 pl-3 md:gap-4 md:pl-4">
@@ -75,7 +80,10 @@ export function DocumentList({ documents, layout, vehicleAlerts = [], selectedId
               className="min-w-0 flex-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               <span className="block truncate text-sm font-medium">{set}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted-foreground">{plural(members.length, "document")} in this set</span>
+              <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+                {plural(members.length, "document")} in this set
+                {incomplete > 0 && ` · ${incomplete} missing info`}
+              </span>
             </button>
             {open && (
               <Button variant="ghost" className="relative z-10 h-11 text-muted-foreground md:h-8" onClick={() => onAddToSet(set)}>

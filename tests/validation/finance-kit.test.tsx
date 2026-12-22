@@ -263,6 +263,15 @@ describe("FlipCard", () => {
     expect(reveal.flipBack).toHaveBeenCalledWith("a");
   });
 
+  it("says what activating the selected card does", () => {
+    const hidden: FlipReveal<Secrets> = { toggle: vi.fn(), hide: vi.fn(), flipBack: vi.fn() };
+    const labels = () => [...host.querySelectorAll("[role=tab]")].map((tab) => tab.getAttribute("aria-label"));
+    render(stripWith(hidden, "a"));
+    expect(labels()).toEqual(["Alpha, activate to show details", "Bravo"]);
+    render(stripWith({ ...hidden, revealed: { id: "a", secret: "s3" } }, "a"));
+    expect(labels()).toEqual(["Alpha, activate to hide details", "Bravo"]);
+  });
+
   it("does not show a stale reveal on a card that is not selected", () => {
     const reveal: FlipReveal<Secrets> = { revealed: { id: "a", secret: "s3" }, toggle: vi.fn(), hide: vi.fn(), flipBack: vi.fn() };
     render(stripWith(reveal, "b"));

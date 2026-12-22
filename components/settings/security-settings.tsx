@@ -12,8 +12,10 @@ import { SessionsPanel } from "@/components/account/sessions-panel";
 import { useSecurityOverview } from "@/components/account/use-security-overview";
 import { MasterPasswordSection } from "@/components/settings/master-password-section";
 import { RemoteRecoverySection } from "@/components/settings/remote-recovery-section";
+import { SecurityGroup, SecurityIndex } from "@/components/settings/security-groups";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
+import { SmsSettings } from "@/components/settings/sms-settings";
 import { useSyncEngine } from "@/components/settings/use-sync-engine";
 import { VaultPreferences } from "@/components/settings/vault-preferences";
 import { WidgetSettings } from "@/components/widgets/widget-settings";
@@ -46,27 +48,39 @@ export function SecuritySettings() {
 
   return (
     <>
-      <MasterPasswordSection />
-      <VaultPreferences />
-      <WidgetSettings />
-      <RemoteRecoverySection />
+      <SecurityIndex />
 
-      {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}
+      <SecurityGroup id="security-unlock">
+        <MasterPasswordSection />
+        <RemoteRecoverySection />
+      </SecurityGroup>
 
-      <SettingsGroup title="This device">
-        <SettingRow label="Sign out" description="Locks Vault and signs you out on this device only.">
-          <SignOutButton engine={engine} />
-        </SettingRow>
-      </SettingsGroup>
+      <SecurityGroup id="security-privacy">
+        <VaultPreferences />
+        <WidgetSettings />
+        <SmsSettings />
+      </SecurityGroup>
 
-      <SettingsGroup title="Danger zone" tone="destructive">
-        <SettingRow label="Delete account" description="Permanently delete your account, vault, files and share links.">
-          <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
-            <Trash2 aria-hidden />
-            Delete account
-          </Button>
-        </SettingRow>
-      </SettingsGroup>
+      <SecurityGroup id="security-devices">
+        {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}
+      </SecurityGroup>
+
+      <SecurityGroup id="security-account">
+        <SettingsGroup title="This device">
+          <SettingRow label="Sign out" description="Locks Vault and signs you out on this device only.">
+            <SignOutButton engine={engine} />
+          </SettingRow>
+        </SettingsGroup>
+
+        <SettingsGroup title="Danger zone" tone="destructive">
+          <SettingRow label="Delete account" description="Permanently delete your account, vault, files and share links.">
+            <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
+              <Trash2 aria-hidden />
+              Delete account
+            </Button>
+          </SettingRow>
+        </SettingsGroup>
+      </SecurityGroup>
 
       {session.userId && (
         <DeleteAccountDialog open={overlay === "delete"} onOpenChange={close} userId={session.userId} engine={engine} lock={lockAndWipe} />

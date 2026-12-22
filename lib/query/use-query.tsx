@@ -11,8 +11,23 @@ export function QueryCacheProvider({ cache, children }: { cache: QueryCache | nu
 
 export function useQueryCache(): QueryCache {
   const shared = use(QueryCacheContext);
-  const [local] = useState(() => createQueryCache());
-  return shared ?? local;
+  const [local, setLocal] = useState<QueryCache | null>(null);
+  const disposal = useRef<ReturnType<typeof setTimeout>>(undefined);
+  let cache = shared ?? local;
+  if (!cache) {
+    cache = createQueryCache();
+    setLocal(cache);
+  }
+
+  useEffect(() => {
+    if (!local) return;
+    clearTimeout(disposal.current);
+    return () => {
+      disposal.current = setTimeout(() => local.dispose());
+    };
+  }, [local]);
+
+  return cache;
 }
 
 type UseQueryOptions<T> = {

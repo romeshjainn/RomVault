@@ -33,7 +33,7 @@ export function CardPortfolio({ cards, today, show }: CardPortfolioProps) {
           <dt className="text-xs text-muted-foreground">Credit used</dt>
           {limit > 0 ? (
             <dd className="mt-0.5 space-y-1.5">
-              <span className={cn("block font-mono text-base font-semibold tabular-nums", utilizationToneClass[tone] ?? "text-success")}>{Math.round(percent)}%</span>
+              <span className={cn("block font-mono text-base font-semibold tabular-nums", utilizationToneClass[tone])}>{Math.round(percent)}%</span>
               <UtilizationMeter value={percent} label="Credit used across your cards" />
             </dd>
           ) : (

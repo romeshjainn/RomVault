@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { CloudOff, DatabaseBackup, KeyRound, LockOpen } from "lucide-react";
+import { ChevronRight, CloudOff, DatabaseBackup, KeyRound, LockOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { daysUntil, formatDate, plural } from "@/lib/format";
+import { useToday } from "@/lib/use-today";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { useVault } from "@/lib/vault-store";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { BACKUP_STALE_DAYS } from "@/components/dashboard/attention-items";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
 import { BackupExportDialog } from "@/components/settings/backup-export-dialog";
 import { ChangeMasterPasswordDialog } from "@/components/settings/change-master-password-dialog";
 import { useOfflineToggle } from "@/components/settings/use-offline-toggle";
-import { useSyncEngine } from "@/components/settings/use-sync-engine";
+import { useSyncEngine, useSyncStatus } from "@/components/settings/use-sync-engine";
 
 type Overlay = "backup" | "master" | "stay-unlocked";
 
@@ -18,11 +23,16 @@ const iconClass = "flex size-8 shrink-0 items-center justify-center rounded-lg b
 
 export function QuickActions({ className }: { className?: string }) {
   const session = useVaultSession();
+  const { lastBackupAt } = useVault().preferences;
   const engine = useSyncEngine();
+  const pending = useSyncStatus()?.pending ?? 0;
+  const today = useToday();
   const offline = useOfflineToggle();
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const close = (open: boolean) => !open && setOverlay(null);
   const unlocked = session.status === "unlocked";
+  const backupStale = lastBackupAt !== undefined && -daysUntil(lastBackupAt, today) >= BACKUP_STALE_DAYS;
+  const offlineState = offline.enabled ? (pending > 0 ? `On, ${plural(pending, "change")} pending` : "On") : "Off";
   const canStayUnlocked = session.autoLockMinutes === 0 && !session.lockOnHide;
 
   function toggleStayUnlocked(next: boolean) {
@@ -32,24 +42,31 @@ export function QuickActions({ className }: { className?: string }) {
 
   return (
     <DashboardSection title="Quick actions" className={className}>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="space-y-2">
         <li>
-          <button type="button" disabled={!unlocked || !session.userId} onClick={() => setOverlay("backup")} className={`${tileClass} items-center disabled:opacity-50`}>
+          <button type="button" disabled={!unlocked || !session.userId} onClick={() => setOverlay("backup")} className={`${tileClass} items-center gap-3 px-3 disabled:opacity-50`}>
             <span className={iconClass}>
               <DatabaseBackup className="size-4" aria-hidden />
             </span>
-            <span className="min-w-0 flex-1 text-sm leading-tight font-medium">Backup</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm leading-tight font-medium">Backup</span>
+              <span className={cn("block text-xs leading-snug", backupStale ? "font-medium text-warning" : "text-muted-foreground")}>
+                {lastBackupAt ? `Last backup ${formatDate(lastBackupAt)}` : "Not backed up yet"}
+              </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         </li>
         <li>
-          <button type="button" disabled={!unlocked} onClick={() => setOverlay("master")} className={`${tileClass} items-center disabled:opacity-50`}>
+          <button type="button" disabled={!unlocked} onClick={() => setOverlay("master")} className={`${tileClass} items-center gap-3 px-3 disabled:opacity-50`}>
             <span className={iconClass}>
               <KeyRound className="size-4" aria-hidden />
             </span>
             <span className="min-w-0 flex-1 text-sm leading-tight font-medium">Change master password</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         </li>
-        <li className={`${tileClass} col-span-2 items-center gap-3 px-3`}>
+        <li className={`${tileClass} items-center gap-3 px-3`}>
           <span className={iconClass}>
             <CloudOff className="size-4" aria-hidden />
           </span>
@@ -57,7 +74,7 @@ export function QuickActions({ className }: { className?: string }) {
             <span id="offline-mode-label" className="block text-sm leading-tight font-medium">
               Offline mode
             </span>
-            <span className="block text-xs leading-snug text-muted-foreground">{offline.reason ?? (offline.enabled ? "On" : "Off")}</span>
+            <span className="block text-xs leading-snug text-muted-foreground">{offline.reason ?? offlineState}</span>
           </span>
           <Switch
             aria-labelledby="offline-mode-label"
@@ -66,7 +83,7 @@ export function QuickActions({ className }: { className?: string }) {
             onCheckedChange={(checked) => void offline.toggle(checked)}
           />
         </li>
-        <li className={`${tileClass} col-span-2 items-center gap-3 px-3`}>
+        <li className={`${tileClass} items-center gap-3 px-3`}>
           <span className={iconClass}>
             <LockOpen className="size-4" aria-hidden />
           </span>
@@ -75,6 +92,7 @@ export function QuickActions({ className }: { className?: string }) {
               Stay unlocked
             </span>
             <span id="stay-unlocked-reason" className="block text-xs leading-snug text-muted-foreground">
+              {session.stayUnlocked ? "On. " : "Off. "}
               {canStayUnlocked ? "Skip your password here." : "Also turns off auto-lock."}
             </span>
           </span>

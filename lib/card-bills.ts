@@ -1,4 +1,4 @@
-import type { CardStatement, CreditCard, Transaction } from "@/lib/types";
+import type { BankAccount, CardStatement, CreditCard, Transaction } from "@/lib/types";
 import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
 import { dueDateAfter, lastStatementDate, nextStatementDate } from "@/lib/credit-cards";
 
@@ -87,6 +87,10 @@ function dueTone(days: number, later: "upcoming" | "generated"): BillTone {
   return days <= SOON_DAYS ? "soon" : later;
 }
 
+const AUTOPAY_CHECK_DAYS = 3;
+
+const missedAutopayTone = (daysLeft: number): BillTone => (daysLeft >= -AUTOPAY_CHECK_DAYS ? "soon" : "urgent");
+
 function generatedOn(statementDate: string) {
   return `Bill generated ${formatShortDate(statementDate)}`;
 }
@@ -105,7 +109,7 @@ function recordedBill(card: CreditCard, statement: CardStatement, carried: CardS
     carried,
     detail: generatedOn(statement.statementDate),
   };
-  if (daysLeft < 0 && card.autopay) return { ...base, tone: "urgent", label: `Autopay was due ${when}` };
+  if (daysLeft < 0 && card.autopay) return { ...base, tone: missedAutopayTone(daysLeft), label: `Autopay ran on ${formatShortDate(statement.dueDate)}. Did it go through?` };
   if (daysLeft < 0) return { ...base, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
   if (card.autopay) return { ...base, tone: "autopay", label: `Autopay ${when}` };
   return { ...base, tone: dueTone(daysLeft, "upcoming"), label: `Due ${when}` };
@@ -122,7 +126,7 @@ function expectedBill(card: CreditCard, cycle: { statementDate: string; dueDate?
   if (!cycle.dueDate) return { ...base, tone: "generated", label: "Due date not added" };
   const daysLeft = daysUntil(cycle.dueDate, today);
   const when = relativeDays(daysLeft);
-  if (daysLeft < 0 && card.autopay) return { ...base, daysLeft, tone: "urgent", label: `Autopay was due ${when}` };
+  if (daysLeft < 0 && card.autopay) return { ...base, daysLeft, tone: missedAutopayTone(daysLeft), label: `Autopay was due ${when}` };
   if (daysLeft < 0) return { ...base, daysLeft, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
   return { ...base, daysLeft, tone: dueTone(daysLeft, "generated"), label: `Due ${when}` };
 }
@@ -168,6 +172,10 @@ export function lastPaymentDueDate(card: CreditCard, today = todayIso()) {
   if (recorded) return recorded;
   if (!card.statementDay || !card.dueDay) return undefined;
   return dueDateAfter(lastStatementDate(card.statementDay, today), card.dueDay);
+}
+
+export function isAutopayCheck({ card, statement, daysLeft }: Pick<CardBill, "card" | "statement" | "daysLeft">) {
+  return card.autopay && isOpenStatement(statement) && daysLeft !== undefined && daysLeft < 0;
 }
 
 export function isOpenBill(bill: CardBill) {
@@ -268,7 +276,10 @@ export function saveStatement(card: CreditCard, input: StatementInput, id?: stri
   const statements = statementsOf(card);
   const previous = id ? statements.find((statement) => statement.id === id) : statementForDate(card, statementDate);
   const statement: CardStatement = { id: previous?.id ?? newId("bill"), statementDate, dueDate, amount };
-  if (paid && amount > 0) statement.paidOn = previous?.paidOn ?? today;
+  if (paid && amount > 0) {
+    statement.paidOn = previous?.paidOn ?? today;
+    if (previous?.paidOn && previous.paidFromAccountId) statement.paidFromAccountId = previous.paidFromAccountId;
+  }
   return {
     ...withStatements(card, [statement, ...statements.filter((entry) => entry.id !== statement.id)]),
     statementDay: card.statementDay ?? Number(statementDate.slice(8)),
@@ -283,15 +294,34 @@ export function removeStatement(card: CreditCard, id: string): CreditCard {
   );
 }
 
-export function markStatementPaid(card: CreditCard, id: string, today = todayIso()): CreditCard {
+export function markStatementPaid(card: CreditCard, id: string, today = todayIso(), paidFromAccountId?: string): CreditCard {
   const paid = statementsOf(card).find((statement) => statement.id === id);
   if (!paid) return card;
   return withStatements(
     card,
     statementsOf(card).map((statement) =>
-      isOpenStatement(statement) && statement.statementDate <= paid.statementDate ? { ...statement, paidOn: today } : statement
+      isOpenStatement(statement) && statement.statementDate <= paid.statementDate
+        ? { ...statement, paidOn: today, ...(paidFromAccountId && statement.id === id ? { paidFromAccountId } : {}) }
+        : statement
     )
   );
+}
+
+export const billDebitKey = (cardId: string, statementId: string) => `card-bill:${cardId}:${statementId}`;
+
+export function billAccounts(accounts: readonly BankAccount[]) {
+  return accounts.filter(({ balance }) => balance !== undefined);
+}
+
+export function suggestedBillAccount(card: CreditCard, cards: readonly CreditCard[], accounts: readonly BankAccount[]) {
+  const usable = new Set(billAccounts(accounts).map(({ id }) => id));
+  const lastUsed = (owned: readonly CreditCard[]) =>
+    owned
+      .flatMap(({ statements = [] }) => statements)
+      .filter(({ paidOn, paidFromAccountId }) => paidOn && paidFromAccountId && usable.has(paidFromAccountId))
+      .sort((a, b) => b.paidOn!.localeCompare(a.paidOn!))[0]?.paidFromAccountId;
+  if (card.autopay && card.autopayAccountId && usable.has(card.autopayAccountId)) return card.autopayAccountId;
+  return lastUsed([card]) ?? lastUsed(cards);
 }
 
 export function withBillingDays(card: CreditCard, next: CreditCard): CreditCard {

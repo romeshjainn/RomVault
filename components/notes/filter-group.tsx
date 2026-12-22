@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { FilterChip } from "@/components/common/filter-chip";
 
 type FilterGroupProps = {
   label: string;
@@ -16,18 +16,9 @@ export function FilterGroup({ label, items, active, onChange, render }: FilterGr
         {items.map((item) => {
           const selected = active === item;
           return (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => onChange(selected ? null : item)}
-              className={cn(
-                "inline-flex h-11 items-center rounded-md px-2.5 text-xs whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2",
-                selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
+            <FilterChip key={item} active={selected} onClick={() => onChange(selected ? null : item)}>
               {render(item)}
-            </button>
+            </FilterChip>
           );
         })}
       </div>

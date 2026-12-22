@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Bell, BellOff, Cake, Check, ExternalLink, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/types";
-import { attachmentCount, birthdayAge, reminderDate, reminderDistance, reminderStatus, reminderStatuses, reminderToneClass, reminderWhen } from "@/lib/important-dates";
+import { attachmentCount, birthdayAge, recentPayments, reminderDate, reminderDistance, reminderStatus, reminderStatuses, reminderToneClass, reminderWhen } from "@/lib/important-dates";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -14,6 +15,7 @@ import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { LinkPreview } from "@/components/notes/link-preview";
 import { LinkedText } from "@/components/notes/linked-text";
+import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { ReminderFile } from "@/components/important-dates/reminder-file";
 import { normalizeUrl } from "@/lib/validation/url";
 
@@ -26,11 +28,13 @@ type ReminderDetailProps = {
   onNotifyChange: (reminder: Reminder, notify: boolean) => void;
   onEdit: (reminder: Reminder) => void;
   onDelete: (reminder: Reminder) => void;
+  onNavigate: () => void;
 };
 
-export function ReminderDetail({ reminder: current, now, open, onOpenChange, onToggle, onNotifyChange, onEdit, onDelete }: ReminderDetailProps) {
+export function ReminderDetail({ reminder: current, now, open, onOpenChange, onToggle, onNotifyChange, onEdit, onDelete, onNavigate }: ReminderDetailProps) {
   const [shown, setShown] = useState(current);
   const [showAmounts] = useShowAmounts();
+  const { supported } = useReminderPermission();
   if (current && current !== shown) setShown(current);
 
   const reminder = current ?? shown;
@@ -40,6 +44,7 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
   const done = status === "completed";
   const date = reminderDate(reminder, now);
   const age = reminder.birthday && birthdayAge(reminder.birthday, date);
+  const payments = recentPayments(reminder);
   const NotifyIcon = reminder.notify ? Bell : BellOff;
 
   return (
@@ -158,6 +163,23 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
           </dl>
         )}
 
+        {payments.length > 0 && (
+          <section className="space-y-2" aria-label="Recent payments">
+            <h3 className="text-xs font-medium text-muted-foreground">Recent payments</h3>
+            <ul className="divide-y rounded-lg border">
+              {payments.map((payment, index) => (
+                <li key={`${payment.dueOn}:${payment.paidOn}:${index}`} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium">Paid {formatDate(payment.paidOn)}</span>
+                    <span className="block text-xs text-muted-foreground">Due {formatDate(payment.dueOn)}</span>
+                  </span>
+                  {payment.amount !== undefined && <Amount value={payment.amount} show={showAmounts} />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {reminder.note && <LinkedText text={reminder.note} className="text-sm" />}
 
         {attachmentCount(reminder) > 0 && (
@@ -184,13 +206,22 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
           </section>
         )}
 
+        <RelatedItemsSection item={{ collection: "reminders", id: reminder.id }} onNavigate={onNavigate} />
+
         {!done && (
           <div className="flex min-h-12 items-center justify-between gap-4 rounded-lg border px-3 py-2.5">
-            <Label htmlFor="reminder-detail-notify" className="flex items-center gap-2 text-sm font-medium">
-              <NotifyIcon className="size-4 text-muted-foreground" aria-hidden />
-              Notify me
-            </Label>
-            <Switch id="reminder-detail-notify" checked={reminder.notify} onCheckedChange={(notify) => onNotifyChange(reminder, notify)} />
+            <div>
+              <Label htmlFor="reminder-detail-notify" className="flex items-center gap-2 text-sm font-medium">
+                <NotifyIcon className="size-4 text-muted-foreground" aria-hidden />
+                Notify me
+              </Label>
+              {!supported && (
+                <p id="reminder-detail-notify-hint" className="mt-0.5 text-xs text-muted-foreground">
+                  Alerts arrive on the Vault Android app
+                </p>
+              )}
+            </div>
+            <Switch id="reminder-detail-notify" aria-describedby={supported ? undefined : "reminder-detail-notify-hint"} checked={reminder.notify} onCheckedChange={(notify) => onNotifyChange(reminder, notify)} />
           </div>
         )}
       </div>

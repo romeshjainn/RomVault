@@ -172,7 +172,7 @@ describe("DocumentPreview", () => {
     await waitUntil(() => !buttonByLabel(container, /passport\.pdf|Downloading|Verifying|Decrypting|Preparing/).disabled);
     click(buttonByLabel(container, "Download passport.pdf"));
     expect(clicked).toEqual([{ href: expect.stringMatching(/^blob:test\//), download: "passport.pdf" }]);
-    expect(toastCalls).toContainEqual({ kind: "success", message: "Saved passport.pdf" });
+    await waitUntil(() => toastCalls.some(({ kind, message }) => kind === "success" && message === "Saved passport.pdf"));
     spy.mockRestore();
   });
 

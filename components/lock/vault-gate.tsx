@@ -9,12 +9,12 @@ import { RecoveryKeyHoldContext } from "@/components/lock/recovery-key-hold";
 import { RecoveryKeyStep } from "@/components/lock/recovery-key-step";
 import { RecoveryUnlock } from "@/components/lock/recovery-unlock";
 import { SetupMasterPassword } from "@/components/lock/setup-master-password";
-import { usePasswordHandoff } from "@/components/lock/use-password-handoff";
+import { loginAfterReset, OLD_LOGIN_HELP, usePasswordHandoff, type LoginAfterReset } from "@/components/lock/use-password-handoff";
 import { VaultLoading } from "@/components/lock/vault-loading";
 import { VaultUnavailable } from "@/components/lock/vault-unavailable";
 import { SessionWatchdog } from "@/components/auth/session-watchdog";
 
-type PendingRecoveryKey = { key: string | null; reason: "setup" | "recovery" | "regenerated"; password?: string };
+type PendingRecoveryKey = { key: string | null; reason: "setup" | "recovery" | "regenerated"; password?: string; login?: LoginAfterReset };
 
 type VaultGateProps = {
   userId?: string;
@@ -59,7 +59,9 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
         setPending((current) => {
           if (!keep) return null;
           if (held) return { key: held, reason: "regenerated" };
-          return current?.key ? { key: current.key, reason: current.reason } : null;
+          if (!current?.key) return null;
+          const login = current.reason === "recovery" && current.login !== "current" ? "old" : current.login;
+          return { key: current.key, reason: current.reason, login };
         });
         setMode("password");
       }),
@@ -77,8 +79,24 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
   }, [ready, session.status, attempt, claimAutoPrompt]);
 
   function finishRecoveryKey() {
-    if (pending?.password) void complete(pending.password);
+    if (pending?.password) void complete(pending.password, pending.login === "checking" || pending.login === "pending");
     setPending(null);
+  }
+
+  function trackLogin(password: string) {
+    void loginAfterReset(password).then((login) =>
+      setPending((current) => (current?.key && current.password === password ? { ...current, login } : current)),
+    );
+  }
+
+  async function finishUnlock(password: string) {
+    if (pending?.key && pending.reason === "recovery" && pending.login === "old") {
+      setPending({ ...pending, password, login: "checking" });
+      trackLogin(password);
+      cancel();
+      return;
+    }
+    await complete(password);
   }
 
   const gated = session.status !== "unlocked" || pending !== null || holding;
@@ -104,7 +122,7 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
       pending.key === null ? (
         <VaultLoading />
       ) : (
-        <RecoveryKeyStep recoveryKey={pending.key} reason={pending.reason} onDone={finishRecoveryKey} />
+        <RecoveryKeyStep recoveryKey={pending.key} reason={pending.reason} oldLogin={pending.login === "old" ? OLD_LOGIN_HELP : undefined} onDone={finishRecoveryKey} />
       );
   } else if (session.status === "unlocked" || (waiting && session.status !== "loading")) {
     screen = <VaultLoading />;
@@ -117,7 +135,8 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
           {...expect("recovery")}
           onBack={() => setMode("password")}
           onRecovered={(key, password) => {
-            setPending({ key, reason: "recovery", password });
+            setPending({ key, reason: "recovery", password, login: "checking" });
+            trackLogin(password);
             setMode("password");
           }}
         />
@@ -126,7 +145,7 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
           mismatch={mismatch}
           claimAutoPrompt={claimAutoPrompt}
           onStart={begin}
-          onUnlocked={complete}
+          onUnlocked={finishUnlock}
           onFailed={cancel}
           onForgot={() => setMode("recovery")}
         />

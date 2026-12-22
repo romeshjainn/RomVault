@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { SectionHeading } from "@/components/common/section-heading";
 import { KeyRound } from "lucide-react";
-import type { Contact } from "@/lib/types";
-import { contactLinkRoleLabels, credentialLinksOfContact } from "@/lib/credentials";
+import type { Contact, Credential } from "@/lib/types";
+import { contactLinkRoleLabels, touched, credentialLinksOfContact } from "@/lib/credentials";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { CopyField } from "@/components/common/copy-field";
@@ -17,12 +18,16 @@ export function LinkedCredentials({ contact, open, onNavigate }: LinkedCredentia
   const links = credentialLinksOfContact(credentials, contacts, contact.id);
   if (links.length === 0) return null;
 
+  function touch(credential: Credential) {
+    actions.save("credentials", touched(credential));
+  }
+
   return (
     <section className="space-y-2.5" aria-labelledby="linked-passwords">
-      <h3 id="linked-passwords" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <SectionHeading level={3} id="linked-passwords">
         <KeyRound className="size-4 text-muted-foreground" aria-hidden />
         Saved passwords
-      </h3>
+      </SectionHeading>
       <ul className="space-y-3">
         {links.map(({ credential, roles }) => (
           <li key={credential.id} className="rounded-xl border bg-card px-4 py-3 shadow-card">
@@ -34,12 +39,12 @@ export function LinkedCredentials({ contact, open, onNavigate }: LinkedCredentia
               </div>
             </div>
             <dl className="mt-1 divide-y">
-              <CopyField label="Username" value={credential.username || undefined} />
+              <CopyField label="Username" value={credential.username || undefined} onCopied={() => touch(credential)} />
               <PasswordField
                 key={`${credential.id}-${open}`}
                 password={credential.password}
                 reveal={() => actions.reveal("credentials", credential.id).then((full) => full?.password)}
-                onCopied={() => undefined}
+                onCopied={() => touch(credential)}
               />
             </dl>
             <Button variant="outline" className="mt-2 h-11 w-full md:h-9" asChild>

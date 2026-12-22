@@ -19,6 +19,14 @@ export function nextQuestion({ records }: Pick<SmsState, "records">): SmsQuestio
   return unsure?.unsure && { kind: "balance", fingerprint: unsure.fingerprint, postingId: unsure.unsure[0] };
 }
 
+export function openQuestions({ records }: Pick<SmsState, "records">, transactions: readonly Transaction[]) {
+  return records.filter(({ fingerprint, question, unsure }) =>
+    question
+      ? isQuestionOpen({ kind: "payment", fingerprint, postingId: question }, transactions)
+      : unsure?.some((postingId) => isQuestionOpen({ kind: "balance", fingerprint, postingId }, transactions))
+  ).length;
+}
+
 function without<K extends keyof SmsRecord>(record: SmsRecord, ...keys: K[]): Omit<SmsRecord, K> {
   const rest = { ...record };
   for (const key of keys) delete rest[key];

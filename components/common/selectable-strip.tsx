@@ -242,11 +242,13 @@ export function SelectableStrip<T>({
                   aria-selected={selected}
                   aria-controls={STRIP_PANEL_ID}
                   aria-label={getLabel(item)}
+                  aria-expanded={selected && onActivate ? back != null : undefined}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => (selected && onActivate ? onActivate(id) : goTo(id))}
                   className="group block w-full text-left outline-none perspective-distant"
                 >
                   <span
+                    aria-hidden={back != null || undefined}
                     className={cn(
                       "block rounded-2xl outline-offset-2 transition-[opacity,scale,transform] duration-200 ease-out-quart rotate-y-0 backface-hidden group-focus-visible:ring-4 group-focus-visible:ring-ring/50 motion-reduce:transition-none",
                       selected ? "outline-2 outline-primary" : "scale-95 opacity-80 group-hover:opacity-95",

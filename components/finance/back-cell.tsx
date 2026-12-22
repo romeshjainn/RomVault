@@ -15,8 +15,8 @@ export function BackCell({ label, value, display, className }: BackCellProps) {
     return (
       <div className={cn(cell, className)}>
         <span className="min-w-0">
-          <span className="block text-[0.625rem] text-face-foreground/70">{label}</span>
-          <span className="block truncate text-[0.8125rem] text-face-foreground/70">
+          <span className="block text-xs">{label}</span>
+          <span className="block truncate text-sm text-face-foreground/80">
             <span aria-hidden>—</span>
             <span className="sr-only">Not saved</span>
           </span>
@@ -36,11 +36,11 @@ export function BackCell({ label, value, display, className }: BackCellProps) {
       )}
     >
       <span className="min-w-0">
-        <span className="block text-[0.625rem] text-face-foreground/70">
+        <span className="block text-xs">
           <span className="sr-only">Copy </span>
           {label}
         </span>
-        <span className="block truncate font-mono text-[0.8125rem] font-medium tracking-wide tabular-nums @[19rem]:text-sm">{display ?? value}</span>
+        <span className="block truncate font-mono text-sm font-medium tabular-nums @[19rem]:tracking-wide">{display ?? value}</span>
       </span>
       {copied ? <Check className="size-3.5 shrink-0" aria-hidden /> : <Copy className="size-3.5 shrink-0 text-face-foreground/75" aria-hidden />}
     </button>

@@ -6,8 +6,8 @@ import { CloudOff, Loader2, RotateCw } from "lucide-react";
 import { isSessionEndedCode } from "@/lib/sync/errors";
 import { useVaultSync } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
+import { SettingsSkeleton } from "@/components/layout/settings-skeleton";
 import { SessionEndedState } from "@/components/offline/session-ended";
 import DashboardLoading from "@/app/(app)/(dashboard)/loading";
 import BankAccountsLoading from "@/app/(app)/bank-accounts/loading";
@@ -16,6 +16,7 @@ import DebitCardsLoading from "@/app/(app)/debit-cards/loading";
 import DocumentsLoading from "@/app/(app)/documents/loading";
 import EmailsMobileLoading from "@/app/(app)/emails-mobile/loading";
 import MoneyLoading from "@/app/(app)/money/loading";
+import QuickUpdateLoading from "@/app/(app)/money/update/loading";
 import ImportantDatesLoading from "@/app/(app)/notes/dates/loading";
 import NotesLoading from "@/app/(app)/notes/loading";
 import PasswordsLoading from "@/app/(app)/passwords/loading";
@@ -28,6 +29,7 @@ const ROUTE_SKELETONS: [string, React.ComponentType][] = [
   ["/debit-cards", DebitCardsLoading],
   ["/documents", DocumentsLoading],
   ["/emails-mobile", EmailsMobileLoading],
+  ["/money/update", QuickUpdateLoading],
   ["/money", MoneyLoading],
   ["/notes/dates", ImportantDatesLoading],
   ["/notes", NotesLoading],
@@ -36,29 +38,6 @@ const ROUTE_SKELETONS: [string, React.ComponentType][] = [
   ["/vehicle", VehicleLoading],
   ["/settings", SettingsSkeleton],
 ];
-
-function SettingsSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading settings">
-      {[3, 2].map((rows, group) => (
-        <div key={group} className="space-y-2.5">
-          <Skeleton className="h-4 w-24 rounded-full" />
-          <div className="divide-y rounded-xl border bg-card shadow-card">
-            {Array.from({ length: rows }, (_, row) => (
-              <div key={row} className="flex min-h-14 items-center gap-3 px-4 py-3 md:px-5">
-                <Skeleton className="size-8 shrink-0 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3 w-32 rounded-full" />
-                  <Skeleton className="h-2.5 w-48 max-w-full rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function skeletonFor(pathname: string) {
   const match = ROUTE_SKELETONS.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -86,7 +65,7 @@ function VaultLoadFailed() {
       title={offline ? "You're offline" : "Couldn't load your vault"}
       description={
         offline
-          ? "Connect to the internet to load your items. Turn on offline access in settings to use Vault without a connection."
+          ? "This device has no offline copy of your vault. Connect to the internet to load it, then turn on offline access in Settings > Data & offline for next time."
           : (status.error ?? "Vault couldn't reach the server. Your data is safe — try again in a moment.")
       }
     >

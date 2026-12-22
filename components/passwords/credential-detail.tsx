@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Ellipsis, ExternalLink, ListPlus, Lock, Pencil, ShieldAlert, Star, StarOff, StickyNote, Trash2 } from "lucide-react";
+import { CalendarClock, Ellipsis, ExternalLink, ListPlus, Lock, Pencil, ShieldAlert, Pin, PinOff, StickyNote, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Contact, Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
@@ -30,6 +30,7 @@ type CredentialDetailProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: () => void;
+  onChangePassword?: () => void;
   onDelete: () => void;
   onTogglePin: () => void;
   onUsed: () => void;
@@ -44,7 +45,7 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export function CredentialDetail({ credential, health, open, onOpenChange, onEdit, onDelete, onTogglePin, onUsed }: CredentialDetailProps) {
+export function CredentialDetail({ credential, health, open, onOpenChange, onEdit, onChangePassword, onDelete, onTogglePin, onUsed }: CredentialDetailProps) {
   const { contacts, credentials, actions } = useVault();
   const href = safeHref(credential.url);
   const host = hostOf(href ?? credential.url);
@@ -56,6 +57,20 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
     .map((id) => byId(contacts, id))
     .filter((contact): contact is Contact => Boolean(contact));
   const twoFactorContact = byId(contacts, credential.twoFactorContactId);
+  const usernameContact = byId(contacts, credential.contactId);
+  const linkedEmails = linkedEmailIdsOf(credential, contacts)
+    .map((id) => byId(contacts, id))
+    .filter((contact): contact is Contact => Boolean(contact));
+  const linkedPhone = byId(contacts, linkedPhoneIdOf(credential, contacts) ?? undefined);
+  const linked = new Map<string, { contact: Contact; roles: string[] }>();
+  const addRole = (contact: Contact, role: string) => {
+    const entry = linked.get(contact.id) ?? { contact, roles: [] };
+    entry.roles.push(role);
+    linked.set(contact.id, entry);
+  };
+  linkedEmails.forEach((contact) => addRole(contact, "Linked email"));
+  if (linkedPhone) addRole(linkedPhone, "Mobile number");
+  recoveryContacts.forEach((contact) => addRole(contact, contact.kind === "email" ? "Recovery email" : "Recovery phone"));
   const twoFactorStatus = !credential.twoFactor
     ? "Off"
     : credential.twoFactorMethod === "app"
@@ -63,11 +78,6 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
       : twoFactorContact
         ? `On — codes go to ${twoFactorContact.value}`
         : "On";
-  const usernameContact = byId(contacts, credential.contactId);
-  const linkedEmails = linkedEmailIdsOf(credential, contacts)
-    .map((id) => byId(contacts, id))
-    .filter((contact): contact is Contact => Boolean(contact));
-  const linkedPhone = byId(contacts, linkedPhoneIdOf(credential, contacts) ?? undefined);
   const warnings = [
     health?.weak && {
       title: "This password is weak",
@@ -110,7 +120,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem onSelect={onTogglePin}>
-                {credential.favorite ? <StarOff aria-hidden /> : <Star aria-hidden />}
+                {credential.favorite ? <PinOff aria-hidden /> : <Pin aria-hidden />}
                 {credential.favorite ? "Unpin" : "Pin to top"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -134,7 +144,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
           </div>
         ))}
         {warnings.length > 0 && (
-          <Button variant="outline" className="h-11 w-full md:h-9" onClick={onEdit}>
+          <Button variant="outline" className="h-11 w-full md:h-9" onClick={onChangePassword ?? onEdit}>
             Update saved password
           </Button>
         )}
@@ -165,18 +175,9 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
               </div>
             </div>
           )}
-          {linkedEmails.map((contact) => (
-            <CopyField key={contact.id} label={`Linked email · ${contact.label}`} value={contact.value} />
-          ))}
-          {linkedPhone && <CopyField label={`Mobile number · ${linkedPhone.label}`} value={linkedPhone.value} mono />}
           <CopyField label="Two-factor authentication" value={twoFactorStatus} copyable={false} />
-          {recoveryContacts.map((contact) => (
-            <CopyField
-              key={contact.id}
-              label={`${contact.kind === "email" ? "Recovery email" : "Recovery phone"} · ${contact.label}`}
-              value={contact.value}
-              mono={contact.kind === "phone"}
-            />
+          {[...linked.values()].map(({ contact, roles }) => (
+            <CopyField key={contact.id} label={`${roles.join(" + ")} · ${contact.label}`} value={contact.value} mono={contact.kind === "phone"} />
           ))}
         </dl>
 

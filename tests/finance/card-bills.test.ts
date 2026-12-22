@@ -55,7 +55,9 @@ describe("bill status", () => {
   it("treats autopay calmly until the date passes", () => {
     const owned = card({ statements: [bill], autopay: true });
     expect(first(owned)).toMatchObject({ tone: "autopay", label: "Autopay in 15 days" });
-    expect(first(owned, "2026-12-27")).toMatchObject({ tone: "urgent", label: "Autopay was due 2 days ago" });
+    expect(first(owned, "2026-12-27")).toMatchObject({ tone: "soon", label: "Autopay ran on 25-12-2026. Did it go through?" });
+    expect(first(owned, "2026-12-28").tone).toBe("soon");
+    expect(first(owned, "2026-12-29").tone).toBe("urgent");
   });
 
   it("shows a generated bill with its due date when the amount isn't known yet", () => {

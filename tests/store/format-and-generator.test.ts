@@ -11,6 +11,8 @@ describe("format time helpers", () => {
     expect(nowIso()).toBe(new Date(2031, 4, 9, 15, 30).toISOString());
     expect(daysUntil("2031-05-19")).toBe(10);
     expect(formatRelative(new Date(2031, 4, 9, 13, 30).toISOString())).toBe("2h ago");
+    expect(formatRelative(new Date(2031, 3, 1, 15, 30).toISOString())).toBe("38 days ago");
+    expect(formatRelative(new Date(2030, 4, 9, 15, 30).toISOString())).toBe("12 months ago");
   });
 
   it("formats full ISO timestamps in local time and date-only values as dates", () => {

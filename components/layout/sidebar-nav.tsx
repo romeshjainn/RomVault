@@ -5,22 +5,33 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { getCounts } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
-import { isActivePath, navGroups, settingsItem, type NavItem } from "@/lib/nav";
+import { IMPORTANT_DATES_HREF } from "@/lib/important-dates";
+import { plural } from "@/lib/format";
+import { isActivePath, navGroups, settingsItem, type NavGroup, type NavItem } from "@/lib/nav";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type SidebarNavProps = {
   onNavigate?: () => void;
   collapsed?: boolean;
+  dueCount?: number;
 } & React.ComponentProps<"nav">;
 
-export function SidebarNav({ onNavigate, collapsed = false, className, ...props }: SidebarNavProps) {
+function withBillsFirst(group: NavGroup): NavGroup {
+  const bills = group.items.filter((item) => item.href === IMPORTANT_DATES_HREF);
+  return bills.length === 0 ? group : { ...group, items: [...bills, ...group.items.filter((item) => item.href !== IMPORTANT_DATES_HREF)] };
+}
+
+export function SidebarNav({ onNavigate, collapsed = false, dueCount, className, ...props }: SidebarNavProps) {
   const pathname = usePathname();
-  const counts = getCounts(useVault());
+  const state = useVault();
+  const counts: Record<string, number> = { ...getCounts(state), "/money": state.holdings.length };
+  const groups = dueCount === undefined ? navGroups : navGroups.map(withBillsFirst);
 
   const renderLink = (item: NavItem) => {
     const active = isActivePath(pathname, item.href);
     const Icon = item.icon;
     const count = counts[item.href];
+    const due = item.href === IMPORTANT_DATES_HREF ? (dueCount ?? 0) : 0;
     const link = (
       <Link
         href={item.href}
@@ -50,7 +61,13 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
         {!collapsed && (
           <>
             <span className="flex-1 truncate">{item.label}</span>
-            {count !== undefined && (
+            {due > 0 && (
+              <span className="rounded-full bg-warning/12 px-1.5 font-mono text-xs leading-5 text-warning tabular-nums">
+                <span aria-hidden>{due} due</span>
+                <span className="sr-only">{plural(due, "reminder")} due</span>
+              </span>
+            )}
+            {due === 0 && count !== undefined && (
               <span className="rounded-md px-1.5 font-mono text-xs leading-5 text-muted-foreground tabular-nums transition-colors duration-150 group-aria-[current=page]/item:bg-sidebar-primary/10 group-aria-[current=page]/item:text-sidebar-primary">
                 {count}
               </span>
@@ -79,7 +96,7 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
 
   return (
     <nav aria-label="Main" className={cn("flex flex-col gap-1.5 lg:gap-3", className)} {...props}>
-      {navGroups.map((group, index) => (
+      {groups.map((group, index) => (
         <div key={group.label} className="flex flex-col lg:gap-0.5">
           {collapsed ? (
             <>

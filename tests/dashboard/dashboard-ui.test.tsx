@@ -169,6 +169,15 @@ describe("CommandSearch", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("opens the keyboard shortcuts from the actions", async () => {
+    await render(<CommandSearch />);
+    await key(window, { key: "k", ctrlKey: true });
+    const dialog = document.querySelector('[role="dialog"]')!;
+    await typeInto(dialog.querySelector("input")!, "keyboard");
+    await act(async () => (dialog.querySelector('[role="option"]') as HTMLElement).click());
+    expect(document.body.textContent).toContain("Expand or collapse the sidebar");
+  });
+
   it("copies a password from the results and jumps to a settings section", async () => {
     const login = { id: "p1", name: "Netflix", url: "", username: "me@example.com", password: "•".repeat(12), category: "other", notes: "", customFields: [], updatedAt: "2026-11-01T00:00:00Z" };
     const reveal = vi.fn().mockResolvedValue({ ...login, password: "s3cret!" });
@@ -229,6 +238,14 @@ describe("DashboardView", () => {
     expect(debtsTile.textContent).toContain("2 people");
     expect(debtsTile.querySelector(".text-destructive")).toBeNull();
     expect(stats.querySelector(".font-sans")).toBeNull();
+  });
+
+  it("never says all caught up while a card bill is due", async () => {
+    mocks.state = vaultState({ creditCards: [creditCard("cc1", undefined, { outstanding: 300 })] });
+    await render(<DashboardView />);
+    const attention = container.querySelector("#home-attention")!;
+    expect(attention.textContent).not.toContain("All caught up");
+    expect(attention.textContent).toContain("Only card bills need attention");
   });
 
   it("says all caught up when nothing is due, and flags a missing recovery key and an old backup", async () => {
@@ -312,6 +329,41 @@ describe("DashboardView", () => {
 
     await act(async () => buttonByText(dialog, "Save pins").click());
     expect(setPreference).toHaveBeenCalledWith("pinnedModules", ["/notes", "/vehicle", "/money"]);
+  });
+
+  it("shows the state of each quick action and warns about an old backup", async () => {
+    mocks.state = vaultState({ documents: [doc("d1")] }, { preferences: { maskByDefault: false, lastBackupAt: "2026-10-13T09:00:00Z" } } as unknown as Partial<VaultState>);
+    await render(<DashboardView />);
+    const actions = [...container.querySelectorAll("section")].find((section) => section.querySelector("h2")?.textContent === "Quick actions")!;
+    expect(actions.textContent).toContain("Last backup 13-10-2026");
+    expect(actions.querySelector(".text-warning")?.textContent).toContain("Last backup");
+    expect(actions.textContent).toContain("Off. Also turns off auto-lock.");
+  });
+
+  it("has no second eye button in the Home header", async () => {
+    mocks.state = vaultState({ bankAccounts: [account("a1", { balance: 1000 })] });
+    await render(<DashboardView />);
+    expect(container.querySelector("header button")).toBeNull();
+  });
+
+  it("guides a nearly empty vault, ticks real progress and can be dismissed", async () => {
+    const setPreference = vi.fn();
+    const actions = { setPreference } as unknown as VaultState;
+    mocks.state = vaultState({ documents: [doc("d1")] }, { actions } as unknown as Partial<VaultState>);
+    await render(<DashboardView />);
+    const setup = () => [...container.querySelectorAll("section")].find((section) => section.querySelector("h2")?.textContent === "Set up your vault");
+    expect(setup()!.textContent).toContain("1 of 4 done");
+    expect(setup()!.textContent).toContain("Add an ID document, done");
+    await act(async () => (setup()!.querySelector('[aria-label="Dismiss setup checklist"]') as HTMLElement).click());
+    expect(setPreference).toHaveBeenCalledWith("setupDismissed", true);
+
+    mocks.state = vaultState({ documents: [doc("d1")] }, { preferences: { maskByDefault: false, setupDismissed: true } } as unknown as Partial<VaultState>);
+    await render(<DashboardView />);
+    expect(setup()).toBeUndefined();
+
+    mocks.state = vaultState({ documents: ["1", "2", "3", "4", "5"].map((id) => doc(id)) });
+    await render(<DashboardView />);
+    expect(setup()).toBeUndefined();
   });
 
   it("shows the empty state with an add action when the vault is empty", async () => {

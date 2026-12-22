@@ -10,6 +10,7 @@ import { localDateIso, newId, nowIso, plural, todayIso } from "@/lib/format";
 import { ALERT_OPTIONS, applyReminderDraft, MAX_REMINDER_LINKS, missesNotification, reminderDraft, validateReminder, type ReminderDraft, type ReminderErrors } from "@/lib/important-dates";
 import { isYearlessDate } from "@/lib/validation/date";
 import { TEXT_LIMITS } from "@/lib/validation/text";
+import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { normalizeUrl, validateUrl } from "@/lib/validation/url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,7 @@ type ReminderFormProps = { reminder?: Reminder; startAsBill?: boolean; onSubmit:
 
 export function ReminderForm({ reminder, startAsBill = false, onSubmit }: ReminderFormProps) {
   const isDesktop = useIsDesktop();
+  const { supported } = useReminderPermission();
   const [draft, setDraft] = useState<ReminderDraft>(() => reminderDraft(reminder, startAsBill));
   const [more, setMore] = useState(() => Boolean(reminder?.note || reminder?.time || reminder?.files.length || reminder?.urls.length));
   const [link, setLink] = useState("");
@@ -161,7 +163,7 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
                 Notify me
               </Label>
               <p id="reminder-notify-hint" aria-live="polite" className={cn("text-xs", missed ? "text-warning" : "text-muted-foreground")}>
-                {missed ? "That time has passed, so you won't get an alert. Choose a later time." : draft.time ? "At the time you chose" : "At 9:00 am"}
+                {missed ? "That time has passed, so you won't get an alert. Choose a later time." : `${draft.time ? "At the time you chose" : "At 9:00 am"}${supported ? "" : ". Alerts arrive on the Vault Android app."}`}
               </p>
             </div>
             <Switch

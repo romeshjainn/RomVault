@@ -55,6 +55,7 @@ function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFile
           <RefreshCw aria-hidden />
           Try again
         </Button>
+        <p className="text-xs text-muted-foreground">Reloading counts as a view.</p>
       </div>
     );
   }
@@ -136,7 +137,7 @@ export function SharedFiles({ files, states, allowDownload, downloadingId, onDow
             disabled={activeState.state !== "ready" || downloadingId === active.id}
             onClick={() => activeState.state === "ready" && onDownload(active, activeState.url)}
           >
-            {downloadingId === active.id ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />}
+            {downloadingId === active.id ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Download aria-hidden />}
             Download
           </Button>
         )}

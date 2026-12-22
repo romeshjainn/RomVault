@@ -83,7 +83,7 @@ function EnableOverlay({ onOpenChange, onEnabled }: { onOpenChange: (open: boole
           />
         </FormField>
         <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
-          Your master password still works, and is needed again if you add a fingerprint, change your password or sign out.
+          Your master password still works, and is needed again if you add a fingerprint or sign out. After you change your password or recovery key here, confirm biometrics once more to keep it on.
         </p>
       </form>
     </SettingsOverlay>

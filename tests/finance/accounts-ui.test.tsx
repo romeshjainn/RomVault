@@ -118,6 +118,15 @@ async function settle(check: () => unknown) {
 
 const text = () => document.body.textContent ?? "";
 
+const menuItems = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
+
+async function openMenu(name: string) {
+  await act(async () => {
+    button(name).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+  });
+  await settle(() => expect(menuItems().length).toBeGreaterThan(0));
+}
+
 
 const tab = () => document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
 const headings = () => [...document.querySelectorAll("#strip-panel h3")].map((node) => [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)?.textContent);
@@ -181,7 +190,8 @@ describe("bank account screen", () => {
   it("shares a masked summary by default, with a preview and the full details only on request", async () => {
     Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
     await render(<BankAccountsView />, [{ collection: "bankAccounts", data: account("a1") }], false);
-    await click(button("Share details"));
+    await openMenu("More actions");
+    await click(menuItems().find((el) => el.textContent === "Share details")!);
     const preview = () => document.querySelector('[aria-labelledby="bank-share-form-preview-label"]')?.textContent ?? "";
     await settle(() => expect(preview()).toBe("Bank: HDFC Bank\nAccount ending 5678\nIFSC: HDFC0000001"));
     expect(text()).toContain("Shared text isn't cleared automatically.");
@@ -209,6 +219,69 @@ describe("debit card screen", () => {
     expect(link.textContent).toContain("HDFC Bank");
     expect(document.querySelector("#strip-panel [data-state][data-orientation=vertical]")).toBeNull();
     expect(button("Add field")).toBeTruthy();
+  });
+
+  it("shows only the controls that are set and opens the form at the missing ones", async () => {
+    await render(<DebitCardsView />, [
+      { collection: "bankAccounts", data: account("a1") },
+      { collection: "debitCards", data: { ...debitCard("d1", "a1"), contactless: false, controls: { online: true }, atmLimit: 5000 } },
+    ]);
+    const panel = document.getElementById("strip-panel")!;
+    expect(panel.textContent).toContain("Online transactions");
+    expect(panel.textContent).toContain("ATM withdrawals");
+    expect(panel.textContent).not.toContain("POS transactions");
+    expect(panel.textContent).not.toContain("Not set");
+    await click(button("Add controls and limits"));
+    await settle(() => expect(text()).toContain("Card controls and limits"));
+  });
+});
+
+describe("shared detail header", () => {
+  const seeds: Seed[] = [
+    { collection: "bankAccounts", data: account("a1", { primary: false }) },
+    { collection: "debitCards", data: debitCard("d1", "a1") },
+    { collection: "creditCards", data: creditCard("c1") },
+  ];
+
+  it.each([
+    ["bank", <BankAccountsView key="b" />, "Edit account", "More actions", ["Copy full details", "Share details", "Make primary", "Delete account and 1 debit card"]],
+    ["debit", <DebitCardsView key="d" />, "Edit HDFC Bank debit card", "More actions for HDFC Bank debit card", ["Copy summary", "Share summary", "Delete card"]],
+    ["credit", <CreditCardsView key="c" />, "Edit Rewards", "More actions for Rewards", ["Copy summary", "Share summary", "Delete card"]],
+  ])("keeps edit and the menu together on %s details", async (_kind, view, edit, menu, items) => {
+    await render(view, seeds);
+    expect(button(edit).parentElement).toBe(button(menu).parentElement);
+    await openMenu(menu);
+    expect(menuItems().map((el) => el.textContent)).toEqual(items);
+  });
+});
+
+describe("card number in the details", () => {
+  it.each([
+    ["debit", <DebitCardsView key="d" />, "4111111111111111"],
+    ["credit", <CreditCardsView key="c" />, "5500000000000004"],
+  ])("reveals the %s card number on demand and hides it again", async (_kind, view, number) => {
+    await render(view, [
+      { collection: "bankAccounts", data: account("a1") },
+      { collection: "debitCards", data: debitCard("d1", "a1") },
+      { collection: "creditCards", data: creditCard("c1") },
+    ]);
+    const panel = () => document.getElementById("strip-panel")!.textContent;
+    expect(panel()).toContain("Card number");
+    expect(panel()).not.toContain(number);
+    await click(button("Show Card number"));
+    await settle(() => expect(panel()).toContain(number));
+    await click(button("Hide Card number"));
+    expect(panel()).not.toContain(number);
+  });
+
+  it("names the network once when the bank has the same name and offers the missing details", async () => {
+    await render(<CreditCardsView />, [
+      { collection: "creditCards", data: creditCard("c1", undefined, { bank: "other", bankName: "American Express", network: "amex", tier: "", annualFee: undefined }) },
+    ]);
+    expect(document.querySelector("#strip-panel h2 ~ p, #strip-panel div:has(> h2) + p")?.textContent).toBe("American Express •••• 0004");
+    expect(document.getElementById("strip-panel")!.textContent).not.toContain("—");
+    await click(button("Add missing details", true));
+    await settle(() => expect(text()).toContain("Enter 0 if it's lifetime free"));
   });
 });
 

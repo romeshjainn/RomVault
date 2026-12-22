@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { AccountDetailSkeleton } from "@/components/finance/account-detail-skeleton";
 
 export default function DebitCardsLoading() {
   return (
@@ -29,46 +30,15 @@ export default function DebitCardsLoading() {
           <Skeleton className="h-1.5 w-20 rounded-full" />
         </div>
       </div>
-      <div className="rounded-xl border bg-card">
-        <div className="flex flex-col gap-4 p-4 md:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-12 rounded-xl" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-48" />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            {[0, 1, 2].map((action) => (
-              <Skeleton key={action} className="h-11 flex-1 sm:w-20 sm:flex-none md:h-9" />
-            ))}
-            <Skeleton className="size-11 md:size-9" />
-          </div>
-        </div>
-        <div className="grid gap-x-6 border-t px-4 sm:grid-cols-2 md:px-5">
-          {[0, 1].map((column) => (
-            <div key={column} className="space-y-1.5 py-3">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-5 w-40" />
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center gap-3 border-t p-4 md:px-5">
+      <AccountDetailSkeleton>
+        <div className="flex items-center gap-3">
           <Skeleton className="size-7 rounded-md" />
-          <div className="space-y-1.5">
+          <div className="flex-1 space-y-1.5">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-4 w-40" />
           </div>
         </div>
-      </div>
-      <div className="divide-y rounded-xl border bg-card px-4">
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="flex min-h-12 items-center gap-2.5">
-            <Skeleton className="size-4" />
-            <Skeleton className="h-4 w-28" />
-          </div>
-        ))}
-      </div>
+      </AccountDetailSkeleton>
     </div>
   );
 }

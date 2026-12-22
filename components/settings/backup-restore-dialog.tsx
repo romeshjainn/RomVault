@@ -31,13 +31,14 @@ import { formatBytes } from "@/components/settings/settings-format";
 
 const FORM_ID = "backup-restore-form";
 const MAX_BACKUP_FILE_BYTES = 512 * 1024 ** 2;
+const LARGE_BACKUP_FILE_BYTES = 128 * 1024 ** 2;
 
 const MODES: { value: RestoreMode; label: string }[] = [
   { value: "skip-existing", label: "Keep current" },
   { value: "overwrite", label: "Use backup" },
 ];
 
-type Selected = { name: string; text: string; summary: BackupSummary };
+type Selected = { name: string; size: number; text: string; summary: BackupSummary };
 
 type Phase =
   | { step: "form"; error?: string; passwordError?: string; fileError?: string }
@@ -85,6 +86,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
   const [mode, setMode] = useState<RestoreMode>("skip-existing");
   const [phase, setPhase] = useState<Phase>({ step: "form" });
   const [confirming, setConfirming] = useState(false);
+  const [largeFile, setLargeFile] = useState<File | null>(null);
   const working = phase.step === "working";
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -93,11 +95,18 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
     if (!file) return;
     if (file.size === 0 || file.size > MAX_BACKUP_FILE_BYTES) {
       setSelected(null);
-      return setPhase({ step: "form", fileError: "This file is too large or empty to be a Vault backup." });
+      const fileError =
+        file.size === 0 ? "This file is empty." : `This file is ${formatBytes(file.size)}. Vault can open backups up to ${formatBytes(MAX_BACKUP_FILE_BYTES)}.`;
+      return setPhase({ step: "form", fileError });
     }
+    if (file.size > LARGE_BACKUP_FILE_BYTES) return setLargeFile(file);
+    await openFile(file);
+  }
+
+  async function openFile(file: File) {
     try {
       const text = await file.text();
-      setSelected({ name: file.name, text, summary: readBackupSummary(text) });
+      setSelected({ name: file.name, size: file.size, text, summary: readBackupSummary(text) });
       setPhase({ step: "form" });
     } catch (error) {
       setSelected(null);
@@ -170,7 +179,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
                 <span className="block truncate font-medium">{selected ? selected.name : "Choose a .vaultbackup file"}</span>
                 {selected && (
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {plural(selected.summary.itemCount, "item")} · {plural(selected.summary.attachmentCount, "file")} (
+                    {formatBytes(selected.size)} · {plural(selected.summary.itemCount, "item")} · {plural(selected.summary.attachmentCount, "file")} (
                     {formatBytes(selected.summary.attachmentBytes)}) · made {formatDateTime(selected.summary.createdAt)}
                   </span>
                 )}
@@ -225,6 +234,19 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
           )}
         </form>
       )}
+      <ConfirmDeleteDialog
+        open={largeFile !== null}
+        onOpenChange={(open) => !open && setLargeFile(null)}
+        title="Open this large backup?"
+        description={`This file is ${formatBytes(largeFile?.size ?? 0)}. Opening it needs a lot of memory and may close Vault on a phone. A computer is safer.`}
+        confirmLabel="Open backup"
+        tone="default"
+        onConfirm={() => {
+          const file = largeFile;
+          setLargeFile(null);
+          if (file) void openFile(file);
+        }}
+      />
       <ConfirmDeleteDialog
         open={confirming}
         onOpenChange={setConfirming}

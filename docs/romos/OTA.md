@@ -22,6 +22,13 @@ Without a signed-in session the app can't save the pages, so the build stays unc
 
 A web build that needs newer native code must raise `minNativeApi` in `ota.config.json` and the APK must report that level (`AppInfo` plugin). Phones on an older APK then keep the last compatible build and Settings > About shows "New app needed" with the installer. Leave `minNativeApi` alone otherwise.
 
+### Native API levels
+
+- Raise `NATIVE_API` in `android/app/build.gradle` by one whenever the web app gets a new plugin or plugin method to call. The web app must check for the plugin and keep working without it, so `minNativeApi` normally stays put.
+- Load app plugins through `loadNativePlugin` in `lib/native/bridge.ts`. It returns nothing in a browser or an older APK. For a new method on an existing plugin, also check the native API level.
+- `tests/native/contract.test.ts` compares the Java methods with the TypeScript types and fails when `minNativeApi` is higher than `NATIVE_API`.
+- Level 4 adds `FileSaver` (saves to Downloads on Android 10 and newer).
+
 ## Rollback
 
 - A new build that is launched but not confirmed is counted. After 2 such launches the third is served the confirmed build instead, and the new build is blocked for 24 hours, then tried again. Leaving the app early does not count; a crash screen (`error.tsx`, `global-error.tsx`) or a chunk whose hash doesn't match the manifest rolls back at once.

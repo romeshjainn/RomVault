@@ -207,6 +207,17 @@ describe("asking whether a bank message is a payment you recorded", () => {
     await until(() => expect(probe).toMatchObject({ balance: 1000, smsRows: 0 }));
   });
 
+  it("can be reopened from the SMS card after the toast is dismissed", async () => {
+    await question();
+    const review = () => [...container.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Review 1"));
+    await until(() => expect(review()?.disabled).toBe(false));
+    toast.mockClear();
+    await act(async () => review()!.click());
+    expect(toast).toHaveBeenCalledWith("Is this the same payment?", expect.anything());
+    await act(async () => (toast.mock.calls[0][1] as Question).action.onClick());
+    await until(() => expect(review()).toBeUndefined());
+  });
+
   it("goes away when the payment is undone, and a late answer does nothing", async () => {
     const asked = await question();
     toast.dismiss.mockClear();

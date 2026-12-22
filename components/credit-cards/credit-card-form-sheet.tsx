@@ -40,6 +40,7 @@ type CreditCardFormSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   card?: CreditCard;
+  openSections?: string[];
   onSave: (card: CreditCard) => void;
 };
 
@@ -81,6 +82,7 @@ type ErrorKey = (typeof ERROR_ORDER)[number];
 type Errors = Partial<Record<ErrorKey, string>>;
 
 const FORM_ID = "credit-card-form";
+export const ADD_CARD_HINT = "The bank is enough to start. Add the rest any time.";
 const balanceKinds: SegmentOption<"owe" | "surplus">[] = [
   { value: "owe", label: "I owe" },
   { value: "surplus", label: "I have a credit balance" },
@@ -175,7 +177,7 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
   return Object.fromEntries(Object.entries(found).filter(([, message]) => message)) as Errors;
 }
 
-function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" | "onSave">) {
+function CreditCardForm({ card, openSections = [], onSave }: Pick<CreditCardFormSheetProps, "card" | "openSections" | "onSave">) {
   const id = useId();
   const { profile, bankAccounts } = useVault();
   const details = usePersonalDetails();
@@ -183,7 +185,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
   const [surplus, setSurplus] = useState(() => (card?.outstanding ?? 0) < 0);
   const [errors, setErrors] = useState<Errors>({});
-  const [sections, setSections] = useState<string[]>([]);
+  const [sections, setSections] = useState<string[]>(openSections);
   const cardLimits = useCardLimits(card);
   useUnsavedChanges({ draft, surplus, customFields, limits: cardLimits.limits });
   const autopayAccount = draft.autopay ? byId(bankAccounts, draft.autopayAccountId) : undefined;
@@ -441,6 +443,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               idPrefix={id}
               network={draft.network ?? detectNetwork(draft.number) ?? undefined}
               detected={Boolean(detectNetwork(draft.number)) && (draft.network ?? detectNetwork(draft.number)) === detectNetwork(draft.number)}
+              optional
               networkError={errors.network}
               onChange={(network) => update({ network })}
             />
@@ -573,18 +576,18 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   );
 }
 
-export function CreditCardFormSheet({ open, onOpenChange, card, onSave }: CreditCardFormSheetProps) {
+export function CreditCardFormSheet({ open, onOpenChange, card, openSections, onSave }: CreditCardFormSheetProps) {
   return (
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
       title={card ? `Edit ${card.nickname}` : "Add credit card"}
-      description={card ? "Update the card and its details." : "The bank is enough to start. Add the rest any time."}
+      description={card ? "Update the card and its details." : ADD_CARD_HINT}
       formId={FORM_ID}
       submitLabel={card ? "Save changes" : "Add card"}
     >
       <RevealedForm key={card?.id ?? "new"} collection="creditCards" id={card?.id} label="card" onFailed={() => onOpenChange(false)}>
-        {(saved) => <CreditCardForm card={saved} onSave={onSave} />}
+        {(saved) => <CreditCardForm card={saved} openSections={openSections} onSave={onSave} />}
       </RevealedForm>
     </FormOverlay>
   );

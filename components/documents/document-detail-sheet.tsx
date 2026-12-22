@@ -125,7 +125,7 @@ export function DocumentDetailSheet({
     { label: config.issuerLabel, value: doc.issuer },
     { label: "Issued on", value: doc.issuedOn, date: true },
     { label: "Expires on", value: doc.expiresOn, date: true },
-    { label: "Reminder", value: reminderLabel(doc) },
+    { label: "Shown as due soon", value: reminderLabel(doc) },
   ];
   const custom: DetailItem[] = doc.customFields.map((field) => ({ label: field.label, value: field.value }));
   const hasMenu = Boolean(onDelete) || (Boolean(onDownload) && doc.files.length > 0);

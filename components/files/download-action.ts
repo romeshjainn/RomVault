@@ -23,8 +23,7 @@ export function downloadActionFor(file: DocumentFile, preview: FilePreview): Dow
       busy: false,
       label: `Download ${file.name}`,
       run: () => {
-        saveObjectUrl(state.url, file.name);
-        toast.success(`Saved ${file.name}`);
+        void saveObjectUrl(state.url, file.name).then((saved) => saved && toast.success(`Saved ${file.name}`));
       },
     };
   }

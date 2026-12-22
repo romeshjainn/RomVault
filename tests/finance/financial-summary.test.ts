@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Holding, MoneyCountable } from "@/lib/types";
 import { getFinancialSummary, getMoneySummary, sumMoney } from "@/lib/money";
+import { owedOf } from "@/lib/credit-cards";
 import { account, creditCard } from "../relations/fixtures";
 import { vaultState } from "../dashboard/fixtures";
 
@@ -35,6 +36,15 @@ describe("getFinancialSummary", () => {
       byCategoryCounted: { bank: 1200.3, wallets: 50.5, cash: 300, investments: 7500.75, cards: 1051.55 },
       excluded: [],
     });
+  });
+
+  it("gives the totals the bank and card screens show, with an overpaid card owing nothing", () => {
+    const bankAccounts = [account("a1", { balance: 0.1 }), account("a2", { balance: 0.2 }), account("a3", { balance: undefined })];
+    const creditCards = [creditCard("c1", undefined, { outstanding: 1051.55 }), creditCard("c2", undefined, { outstanding: -200 })];
+    const summary = getFinancialSummary(vaultState({ bankAccounts, creditCards }));
+    expect(summary.byCategory.bank).toBe(sumMoney(bankAccounts.map(({ balance }) => balance)));
+    expect(summary.cardLiabilities).toBe(sumMoney(creditCards.map(owedOf)));
+    expect(summary).toMatchObject({ byCategory: { bank: 0.3 }, cardLiabilities: 1051.55 });
   });
 
   it("adds amounts in paise without floating point drift", () => {

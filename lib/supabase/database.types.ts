@@ -44,7 +44,9 @@ export type SecurityEventKind =
   | "remote_recovery_removed"
   | "remote_recovery_opened"
   | "remote_recovery_used"
-  | "remote_recovery_locked";
+  | "remote_recovery_locked"
+  | "sign_in_failed"
+  | "sign_in_locked";
 
 export type ClientSecurityEventKind = Extract<
   SecurityEventKind,

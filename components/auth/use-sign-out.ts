@@ -11,7 +11,12 @@ import type { SyncEngine } from "@/lib/sync/engine";
 import { useVaultSession } from "@/lib/vault/session-provider";
 
 function showFailure() {
-  toast.error("Couldn't sign out", { description: "Check your connection and try again." });
+  toast.error("Couldn't sign out", {
+    description:
+      navigator.onLine === false
+        ? "Signing out needs a connection. To remove your vault from this device now, open Settings, then Security, then Sign out."
+        : "Check your connection and try again.",
+  });
 }
 
 export function useSignOut(engine: Pick<SyncEngine, "stop"> | null) {

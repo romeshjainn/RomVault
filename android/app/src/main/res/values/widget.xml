@@ -21,13 +21,14 @@
     <string name="widget_last_due">Last due date %1$s</string>
     <string name="widget_due_date">Due date %1$s</string>
     <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_stale">Open Vault to refresh</string>
     <string name="widget_off">Turn on widgets in Vault settings</string>
     <string name="widget_open">Open Vault to update</string>
     <string name="widget_choose_bank">Tap to choose an account</string>
     <string name="widget_choose_card">Tap to choose a card</string>
     <string name="widget_pick_bank">Choose an account</string>
     <string name="widget_pick_card">Choose a credit card</string>
-    <string name="widget_setup_off">Home-screen widgets are off. In Vault, open Settings, then Security, and turn them on. Then add the widget again.</string>
+    <string name="widget_setup_off">Home-screen widgets are off. Turn on widgets in Vault\'s Settings, then add the widget again.</string>
     <string name="widget_setup_open">Open and unlock Vault once, then add the widget again.</string>
     <string name="widget_setup_empty">There is nothing to show yet. Add it in Vault first, then add the widget again.</string>
     <string name="widget_open_button">Open Vault</string>

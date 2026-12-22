@@ -3,8 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingsSectionMeta } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { ErrorLogSection } from "@/components/about/error-log-section";
-import { MigrationsSection } from "@/components/about/migrations-section";
+import { AdvancedSection } from "@/components/about/advanced-section";
 import { AndroidAppSettings } from "@/components/settings/android-app-settings";
 import { AppUpdate } from "@/components/settings/app-update";
 import { DataSettings } from "@/components/settings/data-settings";
@@ -22,7 +21,7 @@ const credits = [
   { name: "Supabase", role: "Database & auth" },
   { name: "shadcn/ui", role: "Components" },
   { name: "Lucide", role: "Icons" },
-  { name: "Geist", role: "Typeface" },
+  { name: "Manrope", role: "Typeface" },
   { name: "hash-wasm", role: "Argon2id" },
 ];
 
@@ -47,27 +46,24 @@ function renderContent(id: string) {
         <>
           <AppUpdate />
           <AndroidAppSettings />
-          <MigrationsSection />
-          <ErrorLogSection />
-          <SettingsGroup title="Vault" description="Your personal digital vault, encrypted on your devices.">
-            <details className="group px-4 md:px-5">
-              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Technical details
-              </summary>
+          <AdvancedSection>
+            <SettingsGroup title="Technical details">
               <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
                 <span className={mono}>v1</span>
               </SettingRow>
-            <p className="pt-2 text-xs font-medium text-muted-foreground">Built with</p>
-            <ul className="flex flex-wrap gap-1.5 py-4">
-              {credits.map((credit) => (
-                <li key={credit.name} className="rounded-md border bg-subtle px-2 py-1 text-xs">
-                  <span className="font-medium">{credit.name}</span>{" "}
-                  <span className="text-muted-foreground">· {credit.role}</span>
-                </li>
-              ))}
-            </ul>
-            </details>
-          </SettingsGroup>
+              <div className="px-4 py-3.5 md:px-5">
+                <p className="text-xs font-medium text-muted-foreground">Built with</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {credits.map((credit) => (
+                    <li key={credit.name} className="rounded-md border bg-subtle px-2 py-1 text-xs">
+                      <span className="font-medium">{credit.name}</span>{" "}
+                      <span className="text-muted-foreground">· {credit.role}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </SettingsGroup>
+          </AdvancedSection>
         </>
       );
     default:

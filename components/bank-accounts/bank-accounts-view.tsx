@@ -6,7 +6,7 @@ import { Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BankAccount } from "@/lib/types";
 import { bankNameOf } from "@/lib/banks";
-import { plural } from "@/lib/format";
+import { lastFour, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { sumMoney } from "@/lib/money";
 import { byId, cardsForAccount } from "@/lib/selectors";
@@ -21,6 +21,9 @@ import { BankAccountCarousel } from "@/components/bank-accounts/bank-account-car
 import { BankAccountDetails } from "@/components/bank-accounts/bank-account-details";
 import { BankAccountForm } from "@/components/bank-accounts/bank-account-form";
 import { BankShareSheet } from "@/components/bank-accounts/bank-share-sheet";
+import { CardList } from "@/components/finance/card-list";
+import { CardViewSwitch, type CardView } from "@/components/finance/card-view-switch";
+import { BankMark } from "@/components/cards/bank-mark";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
@@ -45,6 +48,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   const router = useRouter();
   const [showBalances] = useShowAmounts();
   const reveal = useAccountReveal();
+  const [view, setView] = useState<CardView>("cards");
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
@@ -114,6 +118,12 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     reveal.hide();
     setFormOpen(false);
     haptic("success");
+    if (isNew && startAdding && bankAccounts.length === 0) {
+      toast.success("Bank account added", {
+        action: { label: "Add debit card", onClick: () => router.push(`/debit-cards?new=1&account=${account.id}`) },
+      });
+      return;
+    }
     toast.success(isNew ? "Bank account added" : "Bank account saved");
   }
 
@@ -158,7 +168,15 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
             <Amount value={total} show={showBalances} className="font-medium text-foreground" />
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <CardViewSwitch
+            value={view}
+            count={bankAccounts.length}
+            onChange={(next) => {
+              reveal.hide();
+              setView(next);
+            }}
+          />
           <AmountsToggle noun="balances" withLabel />
           <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
             <Plus aria-hidden />
@@ -167,6 +185,25 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         </div>
       </div>
 
+      {view === "list" ? (
+      <CardList
+        items={bankAccounts}
+        selectedId={selected.id}
+        onSelect={setSelectedId}
+        getId={(account) => account.id}
+        label="Your bank accounts"
+        getRow={(account) => {
+          const bankName = bankNameOf(account.bank, account.bankName);
+          const ending = lastFour(account.accountNumber);
+          return {
+            leading: <BankMark bank={account.bank} bankName={account.bankName} size="sm" />,
+            title: account.nickname || bankName,
+            meta: [bankName, ending && `•••• ${ending}`].filter(Boolean).join(" · "),
+            value: account.balance === undefined ? undefined : <Amount value={account.balance} show={showBalances} />,
+          };
+        }}
+      />
+      ) : (
       <BankAccountCarousel
         accounts={bankAccounts}
         selectedId={selected.id}
@@ -175,6 +212,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         showBalance={showBalances}
         cardCountOf={(account) => cardsForAccount({ debitCards }, account.id).length + autopayFor(account.id).length}
       />
+      )}
 
       <BankAccountDetails
         key={selected.id}

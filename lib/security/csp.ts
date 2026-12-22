@@ -26,7 +26,7 @@ export function cspDirectives({ supabaseUrl, isDev = false }: CspOptions = {}): 
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...supabaseOrigins(supabaseUrl)],
+    "connect-src": ["'self'", ...supabaseOrigins(supabaseUrl), "blob:"],
     "media-src": ["'none'"],
     "frame-src": ["'none'"],
     "worker-src": ["'self'"],

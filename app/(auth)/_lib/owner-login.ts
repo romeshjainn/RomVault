@@ -8,6 +8,8 @@ import { matchesInitialPassword, type AuthRateLimitOutcome } from "./auth-guard"
 
 export type SignInOutcome = "ok" | "wrong" | "rate_limited" | "misconfigured" | "unavailable";
 
+export type SignInRefusal = "sign_in_failed" | "sign_in_locked";
+
 export type SetPasswordOutcome = "ok" | "already_set" | "weak" | "unavailable";
 
 export type OwnerLoginDeps = {
@@ -17,6 +19,7 @@ export type OwnerLoginDeps = {
   signIn(owner: VaultOwner, password: string): Promise<SignInOutcome>;
   setPassword(owner: VaultOwner, password: string, kdf: KdfParams): Promise<SetPasswordOutcome>;
   openRecovery?(owner: VaultOwner, secret: string): Promise<boolean>;
+  onSignInRefused?(owner: VaultOwner, kind: SignInRefusal): void;
 };
 
 export type OwnerLoginResult =
@@ -33,6 +36,12 @@ function invalid(fieldErrors: Record<string, string>): OwnerLoginResult {
   return { type: "state", state: { status: "error", fieldErrors } };
 }
 
+function reportRefusal(deps: OwnerLoginDeps, owner: VaultOwner, kind: SignInRefusal) {
+  try {
+    deps.onSignInRefused?.(owner, kind);
+  } catch {}
+}
+
 async function admit(deps: OwnerLoginDeps): Promise<{ owner: VaultOwner } | { denied: OwnerLoginResult }> {
   let owner: VaultOwner;
   try {
@@ -41,6 +50,7 @@ async function admit(deps: OwnerLoginDeps): Promise<{ owner: VaultOwner } | { de
     return { denied: failed(error instanceof VaultSetupError ? AUTH_MESSAGES.misconfigured : AUTH_MESSAGES.unavailable) };
   }
   const limit = await deps.rateLimit(owner);
+  if (limit === "limited") reportRefusal(deps, owner, "sign_in_locked");
   if (limit === "limited") return { denied: failed(AUTH_MESSAGES.rateLimited) };
   if (limit === "unavailable") return { denied: failed(AUTH_MESSAGES.unavailable) };
   return { owner };
@@ -77,8 +87,10 @@ export async function runSignIn(deps: OwnerLoginDeps, formData: FormData): Promi
       return { type: "signed-in", next: parsed.data.next };
     case "wrong":
       if (await openRecovery(deps, owner, parsed.data.password)) return { type: "recover" };
+      reportRefusal(deps, owner, "sign_in_failed");
       return failed(AUTH_MESSAGES.wrongPassword);
     case "rate_limited":
+      reportRefusal(deps, owner, "sign_in_locked");
       return failed(AUTH_MESSAGES.rateLimited);
     case "misconfigured":
       return failed(AUTH_MESSAGES.misconfigured);

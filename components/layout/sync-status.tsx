@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCw, ShieldAlert, type LucideIcon } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCw, ShieldAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { isSessionEndedCode } from "@/lib/sync/errors";
@@ -26,6 +28,7 @@ type Presentation = {
 };
 
 const TICK_MS = 30_000;
+const STALE_MS = 15 * 60_000;
 
 export function syncIndicatorState(status: SyncStatusValue, online: boolean): SyncIndicatorState {
   if (!online || status.state === "offline") return "offline";
@@ -49,7 +52,13 @@ export function formatLastSync(lastSyncAt: string | undefined, now: number): str
   return `Last synced ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-function present(state: SyncIndicatorState, status: SyncStatusValue): Presentation {
+function isStaleCopy(status: SyncStatusValue, now: number) {
+  if (!status.offlineReady) return false;
+  const at = Date.parse(status.lastSyncAt ?? "");
+  return Number.isNaN(at) || now - at > STALE_MS;
+}
+
+function present(state: SyncIndicatorState, status: SyncStatusValue, stale: boolean): Presentation {
   switch (state) {
     case "offline":
       return {
@@ -66,11 +75,13 @@ function present(state: SyncIndicatorState, status: SyncStatusValue): Presentati
     case "pending":
       return { icon: CloudUpload, label: `${status.pending} pending`, tone: "text-muted-foreground" };
     case "synced":
-      return { icon: CloudCheck, label: "Synced", tone: "text-muted-foreground" };
+      return stale
+        ? { icon: Cloud, label: "Saved", tone: "text-muted-foreground" }
+        : { icon: CloudCheck, label: "Synced", tone: "text-muted-foreground" };
   }
 }
 
-function detail(state: SyncIndicatorState, status: SyncStatusValue): string {
+function detail(state: SyncIndicatorState, status: SyncStatusValue, stale: boolean): string {
   switch (state) {
     case "offline":
       return status.pending > 0 ? "Changes are saved on this device and sync when you reconnect." : "You're offline.";
@@ -83,6 +94,7 @@ function detail(state: SyncIndicatorState, status: SyncStatusValue): string {
     case "pending":
       return `${status.pending} change${status.pending === 1 ? "" : "s"} waiting to sync.`;
     case "synced":
+      if (stale) return "Your changes are saved. Sync now to get changes from your other devices.";
       return status.offlineReady ? "Up to date and available offline." : "Up to date.";
   }
 }
@@ -94,8 +106,20 @@ function actionHint(state: SyncIndicatorState): string {
   return state === "failed" ? "Select to retry." : "Select to sync now.";
 }
 
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+function subscribeDesktop(onChange: () => void) {
+  const list = window.matchMedia?.(DESKTOP_QUERY);
+  list?.addEventListener("change", onChange);
+  return () => list?.removeEventListener("change", onChange);
+}
+
+const isCompact = () => window.matchMedia?.(DESKTOP_QUERY).matches === false;
+
 export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncStatusProps) {
   const online = useOnlineStatus();
+  const compact = useSyncExternalStore(subscribeDesktop, isCompact, () => false);
+  const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -104,9 +128,10 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
   }, []);
 
   const state = syncIndicatorState(status, online);
-  const { icon: Icon, label, tone } = present(state, status);
+  const stale = isStaleCopy(status, now);
+  const { icon: Icon, label, tone } = present(state, status, stale);
   const lastSync = formatLastSync(status.lastSyncAt, now);
-  const description = detail(state, status);
+  const description = detail(state, status, stale);
   const hint = actionHint(state);
   const busy = state === "syncing";
   const unavailable = state === "offline";
@@ -126,6 +151,68 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
     void onRetry();
   };
 
+  const buttonClass = cn(
+    "h-11 min-w-11 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 aria-disabled:cursor-default md:h-8 md:px-3",
+    critical
+      ? "border-destructive/25 bg-destructive/10 hover:bg-destructive/15"
+      : "border-border bg-muted/60 hover:bg-muted hover:text-foreground",
+    tone,
+    className,
+  );
+  const content = (
+    <>
+      <Icon className={cn("size-4", busy && "motion-safe:animate-spin")} aria-hidden />
+      <span className="hidden tabular-nums md:inline" aria-hidden>
+        {label}
+      </span>
+    </>
+  );
+  const announcement = (
+    <span className="sr-only" role="status" aria-live="polite">
+      {critical || unavailable ? label : ""}
+    </span>
+  );
+
+  if (compact) {
+    return (
+      <>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              aria-busy={busy || undefined}
+              aria-label={`Sync status: ${label}. ${lastSync}.`}
+              data-state-sync={state}
+              className={buttonClass}
+            >
+              {content}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" sideOffset={8} aria-label="Sync status" className="gap-3 p-3">
+            <PopoverHeader>
+              <PopoverTitle>{label}</PopoverTitle>
+              <PopoverDescription>{description}</PopoverDescription>
+              <PopoverDescription className="text-xs">{lastSync}</PopoverDescription>
+            </PopoverHeader>
+            <div className="flex flex-col gap-2">
+              {!unavailable && (
+                <Button className="h-11" onClick={handleClick} disabled={busy}>
+                  {busy ? "Syncing…" : state === "session" && onSessionEnded ? "Sign in again" : "Sync now"}
+                </Button>
+              )}
+              <Button asChild variant="outline" className="h-11">
+                <Link href="/settings/data" onClick={() => setOpen(false)}>
+                  Open Data & offline
+                </Link>
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+        {announcement}
+      </>
+    );
+  }
+
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
@@ -137,19 +224,9 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
             aria-busy={busy || undefined}
             aria-label={[`Sync status: ${label}.`, lastSync + ".", hint].filter(Boolean).join(" ")}
             data-state-sync={state}
-            className={cn(
-              "h-11 min-w-11 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 aria-disabled:cursor-default md:h-8 md:px-3",
-              critical
-                ? "border-destructive/25 bg-destructive/10 hover:bg-destructive/15"
-                : "border-border bg-muted/60 hover:bg-muted hover:text-foreground",
-              tone,
-              className,
-            )}
+            className={buttonClass}
           >
-            <Icon className={cn("size-4", busy && "motion-safe:animate-spin")} aria-hidden />
-            <span className="hidden tabular-nums md:inline" aria-hidden>
-              {label}
-            </span>
+            {content}
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom" align="end" className="max-w-64">
@@ -159,9 +236,7 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
           </div>
         </TooltipContent>
       </Tooltip>
-      <span className="sr-only" role="status" aria-live="polite">
-        {state === "failed" || state === "offline" || state === "session" ? label : ""}
-      </span>
+      {announcement}
     </TooltipProvider>
   );
 }

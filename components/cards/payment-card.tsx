@@ -42,11 +42,11 @@ export function PaymentCard({ card, revealed = false, kind = "Debit", className,
       <div className="flex items-end justify-between gap-3">
         <div className="flex min-w-0 gap-5">
           <div className="min-w-0">
-            <p className="text-[0.625rem] text-face-foreground/65">Cardholder</p>
+            <p className="text-xs text-face-foreground/80">Cardholder</p>
             <p className="truncate text-xs font-medium tracking-wide uppercase">{card.holder || ownerName || "Your name"}</p>
           </div>
           <div className="shrink-0">
-            <p className="text-[0.625rem] text-face-foreground/65">Valid thru</p>
+            <p className="text-xs text-face-foreground/80">Valid thru</p>
             <p className="font-mono text-xs font-medium tabular-nums">{card.expiry || "MM/YY"}</p>
           </div>
         </div>

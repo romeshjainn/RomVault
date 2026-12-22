@@ -7,6 +7,7 @@ import type { DocumentTypeId } from "@/lib/types";
 import { documentSortLabels, type DocumentSort } from "@/lib/document-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type DocumentFilter = DocumentTypeId | "all" | "favorites" | "expired" | "attention" | "incomplete";
@@ -129,15 +130,38 @@ export function DocumentToolbar({
           )}
         </div>
 
-        <Button variant="outline" onClick={onScan} aria-label="Scan document" className="h-11 shrink-0 bg-card px-3 md:h-9">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" aria-label="Scan or make a PDF" className="h-11 shrink-0 bg-card px-3 md:hidden">
+              <ScanLine aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onScan} className="min-h-11">
+              <ScanLine aria-hidden />
+              Scan document
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onImageToPdf} className="min-h-11">
+              <FileStack aria-hidden />
+              Image to PDF
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="min-h-11">
+              <Link href="/shared">
+                <Link2 aria-hidden />
+                Shared links
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button variant="outline" onClick={onScan} aria-label="Scan document" className="h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9">
           <ScanLine aria-hidden />
           <span className="max-sm:sr-only">Scan</span>
         </Button>
-        <Button variant="outline" onClick={onImageToPdf} aria-label="Image to PDF" className="h-11 shrink-0 bg-card px-3 md:h-9">
+        <Button variant="outline" onClick={onImageToPdf} aria-label="Image to PDF" className="h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9">
           <FileStack aria-hidden />
           <span className="max-sm:sr-only">Image to PDF</span>
         </Button>
-        <Button variant="outline" asChild className="h-11 shrink-0 bg-card px-3 md:h-9">
+        <Button variant="outline" asChild className="h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9">
           <Link href="/shared" aria-label="Shared links">
             <Link2 aria-hidden />
             <span className="max-sm:sr-only">Shared links</span>

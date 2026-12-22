@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { runningBuild } from "@/lib/ota/build-info";
+import { restartToUpdate } from "@/lib/ota/updater";
+import { watchWebUpdates } from "@/lib/ota/web-updates";
 import { OTA_SHELL_URLS } from "@/lib/ota/shell-urls";
 import {
   applyUpdate,
@@ -51,13 +53,13 @@ function forgetWarmed() {
   } catch {}
 }
 
-function showUpdateToast(worker: ServiceWorker) {
+function showUpdateToast(reload: () => void) {
   if (isNativeAndroid()) return;
   toast("Update available", {
     id: UPDATE_TOAST_ID,
     description: "Reload to use the latest version. You'll unlock your vault again.",
     duration: Number.POSITIVE_INFINITY,
-    action: { label: "Reload", onClick: () => applyUpdate(worker) },
+    action: { label: "Reload", onClick: reload },
   });
 }
 
@@ -107,7 +109,7 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
         }
         const registration = await registerServiceWorker();
         if (!registration || disposed) return;
-        stopWatching = watchForUpdates(registration, showUpdateToast);
+        stopWatching = watchForUpdates(registration, (worker) => showUpdateToast(() => applyUpdate(worker)));
         await navigator.serviceWorker.ready;
         if (disposed) return;
         ready = registration;
@@ -125,6 +127,11 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
       stopWatching?.();
     };
   }, [warmUrls, warm, enabledInDevelopment]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    return watchWebUpdates(() => showUpdateToast(() => void restartToUpdate()));
+  }, []);
 
   return null;
 }

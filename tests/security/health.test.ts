@@ -20,6 +20,21 @@ describe("GET /api/health", () => {
     vi.unstubAllEnvs();
   });
 
+  it("reports Supabase separately, bounded and reused between callers", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("down");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await import("@/app/api/health/route");
+    const request = new Request("https://vault.test/api/health?deep=1");
+    const [first, second] = await Promise.all([GET(request), GET(request)]);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ ok: true, supabase: "down" });
+    expect(await second.json()).toMatchObject({ supabase: "down" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it("appends a short commit only when it looks like a git sha", async () => {
     const { appVersion } = await import("@/lib/security/version");
     expect(appVersion("0123456789abcdef0123456789abcdef01234567")).toBe(`${pkg.version}+0123456`);

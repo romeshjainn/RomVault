@@ -41,7 +41,7 @@ import { PasswordGenerator } from "@/components/passwords/password-generator";
 import { UsernameField } from "@/components/passwords/username-field";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 import { findContactByValue } from "@/components/contacts/contact-kinds";
-import { ContactSelectList } from "@/components/passwords/contact-select-list";
+import { AUTHENTICATOR_APP, ContactRows, type ContactRow } from "@/components/passwords/contact-rows";
 
 export const CREDENTIAL_FORM_ID = "credential-form";
 
@@ -50,13 +50,12 @@ type CredentialFormProps = {
   contacts: Contact[];
   credentials?: Credential[];
   initialPassword?: string;
+  changingPassword?: boolean;
   onSave: (credential: Credential) => void;
 };
 
 type Errors = CredentialFieldErrors;
 
-const AUTHENTICATOR_APP = "app";
-const NO_PHONE = "none";
 const FIELD_IDS: Record<FieldKey, string> = {
   name: "credential-name",
   url: "credential-url",
@@ -67,7 +66,7 @@ const FIELD_IDS: Record<FieldKey, string> = {
 };
 const FIELD_ORDER: FieldKey[] = ["url", "name", "username", "password", "notes", "customFields"];
 
-export function CredentialForm({ credential: c, contacts, credentials = [], initialPassword = "", onSave }: CredentialFormProps) {
+export function CredentialForm({ credential: c, contacts, credentials = [], initialPassword = "", changingPassword = false, onSave }: CredentialFormProps) {
   const { actions } = useVault();
   const details = usePersonalDetails();
   const ownContacts = factsFor(details, "email", "phone", "altPhone");
@@ -83,19 +82,20 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   const phoneContacts = contacts.filter((contact) => contact.kind === "phone");
   const primaryPhoneId =
     factsFor(details, "phone")[0]?.contactId ?? phoneContacts.find((contact) => contact.primary)?.id ?? (phoneContacts.length === 1 ? phoneContacts[0].id : undefined);
-  const [emailContactIds, setEmailContactIds] = useState<string[]>(() => (c ? linkedEmailIdsOf(c, contacts) : []));
-  const [phoneContactId, setPhoneContactId] = useState<string>(() => {
-    const saved = c ? linkedPhoneIdOf(c, contacts) : undefined;
-    if (saved === null) return NO_PHONE;
-    return saved ?? primaryPhoneId ?? NO_PHONE;
+  const [contactRows, setContactRows] = useState<ContactRow[]>(() => {
+    if (!c) return [];
+    const phoneId = linkedPhoneIdOf(c, contacts);
+    return [
+      ...[...linkedEmailIdsOf(c, contacts), ...(phoneId ? [phoneId] : [])].map((contactId): ContactRow => ({ role: "sign-in", contactId })),
+      ...recoveryContactIdsOf(c).map((contactId): ContactRow => ({ role: "recovery", contactId })),
+    ].filter((row) => contacts.some((contact) => contact.id === row.contactId));
   });
-  const [recoveryContactIds, setRecoveryContactIds] = useState<string[]>(() => (c ? recoveryContactIdsOf(c) : []));
   const [twoFactor, setTwoFactor] = useState(c?.twoFactor ?? false);
   const [twoFactorTarget, setTwoFactorTarget] = useState(c?.twoFactorMethod === "app" ? AUTHENTICATOR_APP : (c?.twoFactorContactId ?? ""));
   const [favorite, setFavorite] = useState(c?.favorite ?? false);
   const [notes, setNotes] = useState(c?.notes ?? "");
   const [customFields, setCustomFields] = useState<CustomField[]>(c?.customFields ?? []);
-  const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(changingPassword);
   const [errors, setErrors] = useState<Errors>({});
   const [suggestedName, setSuggestedName] = useState("");
   const [categoryTouched, setCategoryTouched] = useState(Boolean(c));
@@ -104,9 +104,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
     url,
     username,
     category,
-    emailContactIds,
-    phoneContactId,
-    recoveryContactIds,
+    contactRows,
     twoFactor,
     twoFactorTarget,
     favorite,
@@ -137,14 +135,22 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
     };
   }, [actions, credentialId, sealed]);
 
+  useEffect(() => {
+    if (!changingPassword || unsealing) return;
+    const frame = window.requestAnimationFrame(() => document.getElementById(FIELD_IDS.password)?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [changingPassword, unsealing]);
+
   const keepingSealed = Boolean(sealed) && original === sealed && password === sealed;
   const typedPassword = keepingSealed ? "" : password;
 
   const keptContact = c?.contactId && username === c.username ? contacts.find((contact) => contact.id === c.contactId) : undefined;
   const linkedContact = keptContact ?? findContactByValue(contacts, username);
-  const keptRecoveryIds = recoveryContactIds.filter((id) => contacts.some((contact) => contact.id === id));
-  const keptEmailIds = emailContactIds.filter((id) => emailContacts.some((contact) => contact.id === id));
-  const keptPhoneId = phoneContacts.some((contact) => contact.id === phoneContactId) ? phoneContactId : null;
+  const signInIds = contactRows.filter((row) => row.role === "sign-in").map((row) => row.contactId);
+  const keptRecoveryIds = [...new Set(contactRows.filter((row) => row.role === "recovery" && row.contactId).map((row) => row.contactId))];
+  const keptEmailIds = [...new Set(signInIds.filter((id) => emailContacts.some((contact) => contact.id === id)))];
+  const keptPhoneId = signInIds.find((id) => phoneContacts.some((contact) => contact.id === id)) ?? null;
+  const suggestion = keptPhoneId ? undefined : phoneContacts.find((contact) => contact.id === primaryPhoneId);
   const twoFactorContact = twoFactorTarget && twoFactorTarget !== AUTHENTICATOR_APP ? contacts.find((contact) => contact.id === twoFactorTarget) : undefined;
   const twoFactorMethod = twoFactorTarget === AUTHENTICATOR_APP ? "app" : twoFactorContact ? "contact" : undefined;
   const reusedBy = findReuse(typedPassword, credentials, c?.id);
@@ -399,42 +405,6 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         </div>
       )}
 
-      <ContactSelectList
-        id="credential-emails"
-        label="Linked email"
-        placeholder="Choose an email"
-        addLabel="Add another email"
-        hint="Emails this account is registered with."
-        emptyHint="Add emails in Emails & mobile to pick them here"
-        contacts={emailContacts}
-        value={emailContactIds}
-        onChange={setEmailContactIds}
-      />
-
-      <FormField
-        id="credential-phone"
-        label="Mobile number"
-        optional
-        hint={phoneContacts.length === 0 ? "Add numbers in Emails & mobile to pick one here" : "The number registered with this account."}
-      >
-        {(control) => (
-          <Select value={phoneContacts.some((contact) => contact.id === phoneContactId) ? phoneContactId : NO_PHONE} onValueChange={setPhoneContactId}>
-            <SelectTrigger {...control} className={triggerClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_PHONE}>None</SelectItem>
-              {phoneContacts.map((contact) => (
-                <SelectItem key={contact.id} value={contact.id}>
-                  <span className="truncate font-mono tabular-nums">{contact.value}</span>
-                  <span className="text-muted-foreground">· {contact.label}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </FormField>
-
       <label htmlFor="credential-two-factor" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">Two-factor authentication</span>
@@ -445,42 +415,15 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         <Switch id="credential-two-factor" checked={twoFactor} onCheckedChange={setTwoFactor} aria-describedby="credential-two-factor-hint" />
       </label>
 
-      {twoFactor && (
-        <FormField
-          id="credential-two-factor-target"
-          label="Codes go to"
-          optional
-          hint={contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick one here" : undefined}
-        >
-          {(control) => (
-            <Select value={twoFactorMethod ? twoFactorTarget : ""} onValueChange={setTwoFactorTarget}>
-              <SelectTrigger {...control} className={triggerClass}>
-                <SelectValue placeholder="Choose where codes go" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={AUTHENTICATOR_APP}>Authenticator app</SelectItem>
-                {contacts.map((contact) => (
-                  <SelectItem key={contact.id} value={contact.id}>
-                    <span className={cn("truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
-                    <span className="text-muted-foreground">· {contact.label}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </FormField>
-      )}
-
-      <ContactSelectList
-        id="credential-recovery"
-        label="Recovery email or number"
-        placeholder="Choose an email or number"
-        addLabel="Add another"
-        hint="Where the site sends reset links."
-        emptyHint="Add emails and numbers in Emails & mobile to pick them here"
+      <ContactRows
         contacts={contacts}
-        value={recoveryContactIds}
-        onChange={setRecoveryContactIds}
+        rows={contactRows}
+        onRowsChange={setContactRows}
+        twoFactor={twoFactor}
+        twoFactorTarget={twoFactorMethod ? twoFactorTarget : ""}
+        onTwoFactorTargetChange={setTwoFactorTarget}
+        onTwoFactorChange={setTwoFactor}
+        suggestion={suggestion}
       />
 
       <FormField id="credential-category" label="Category">

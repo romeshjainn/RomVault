@@ -12,6 +12,7 @@ import { SidebarNav } from "@/components/layout/sidebar-nav";
 
 const STORAGE_KEY = "vault-sidebar-collapsed";
 const CHANGE_EVENT = "vault-sidebar-change";
+const SIDEBAR_QUERY = "(min-width: 1024px)";
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -50,7 +51,7 @@ export function AppSidebar() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       const typing = target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b" && !typing) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b" && !typing && window.matchMedia(SIDEBAR_QUERY).matches) {
         event.preventDefault();
         setCollapsed(!readCollapsed());
       }
@@ -84,9 +85,9 @@ export function AppSidebar() {
                   aria-label="Expand sidebar"
                   className="group/brand relative flex size-10 items-center justify-center rounded-lg outline-none transition-colors duration-150 hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
-                  <BrandMark className="transition-opacity duration-150 group-hover/brand:opacity-0 group-focus-visible/brand:opacity-0" />
+                  <BrandMark className="transition-opacity duration-150 group-hover/brand:opacity-0 group-focus-visible/brand:opacity-0 pointer-coarse:opacity-0" />
                   <PanelLeftOpen
-                    className="absolute size-4 text-sidebar-foreground opacity-0 transition-opacity duration-150 group-hover/brand:opacity-100 group-focus-visible/brand:opacity-100"
+                    className="absolute size-4 text-sidebar-foreground opacity-0 transition-opacity duration-150 group-hover/brand:opacity-100 group-focus-visible/brand:opacity-100 pointer-coarse:opacity-100"
                     aria-hidden
                   />
                 </button>

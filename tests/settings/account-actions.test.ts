@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { AccountAdminError, purgeUserStorage, type AccountAdmin, type StorageEntry, type UserBucket } from "@/app/(app)/settings/_lib/account-admin";
 import {
+  PROOF_LIMIT,
   REAUTH_LIMIT,
   runChangeAccountPassword,
   runDeleteAccount,
+  runResetAccountPassword,
   type AccountDeps,
 } from "@/app/(app)/settings/_lib/account-actions";
 import { ACCOUNT_MESSAGES, changeAccountPasswordSchema, deleteAccountSchema } from "@/app/(app)/settings/_lib/account-schemas";
@@ -243,5 +245,52 @@ describe("runChangeAccountPassword", () => {
     const { deps: d, calls } = deps({ currentUser: async () => null });
     expect((await runChangeAccountPassword(d, form(valid))).message).toBe(ACCOUNT_MESSAGES.signedOut);
     expect(calls.updatePassword).toHaveLength(0);
+  });
+});
+
+describe("runResetAccountPassword", () => {
+  const PROOF = "p".repeat(43);
+  const valid = { proof: PROOF, password: VERIFIER, loginKdf: LOGIN_KDF };
+  const verifyProof = async (_userId: string, proof: string) => (proof === PROOF ? ("ok" as const) : ("wrong" as const));
+
+  it("sets the sign-in password with a matching vault proof", async () => {
+    const fake = fakeAdmin({});
+    const { deps: d, calls } = deps({}, fake.admin);
+    expect(await runResetAccountPassword({ ...d, verifyProof }, form(valid))).toEqual({ status: "success", message: ACCOUNT_MESSAGES.passwordUpdated });
+    expect(calls.order).toEqual(["update", "event:account_password_changed", "sign-in"]);
+    expect(fake.rateKeys).toEqual([`account-proof:${USER.id}`]);
+    expect(PROOF_LIMIT.max).toBeLessThanOrEqual(5);
+  });
+
+  it("reports a session that couldn't be renewed", async () => {
+    const { deps: d, calls } = deps({ signInAgain: async () => false });
+    expect(await runResetAccountPassword({ ...d, verifyProof }, form(valid))).toMatchObject({ status: "success", signedOut: true });
+    expect(calls.signOutLocal).toBe(1);
+  });
+
+  it.each([
+    ["a wrong proof", { ...valid, proof: "x".repeat(43) }, ACCOUNT_MESSAGES.wrongProof],
+    ["no proof", { password: VERIFIER, loginKdf: LOGIN_KDF }, ACCOUNT_MESSAGES.wrongProof],
+  ])("changes and records nothing with %s", async (_name, values, message) => {
+    const { deps: d, calls } = deps();
+    expect(await runResetAccountPassword({ ...d, verifyProof }, form(values as Record<string, string>))).toEqual({ status: "error", message });
+    expect(calls.order).toEqual([]);
+  });
+
+  it("changes nothing when no proof is stored or the check fails", async () => {
+    const { deps: d, calls } = deps();
+    const missing = await runResetAccountPassword({ ...d, verifyProof: async () => "unavailable" }, form(valid));
+    const broken = await runResetAccountPassword({ ...d, verifyProof: async () => Promise.reject(new Error("down")) }, form(valid));
+    expect([missing.message, broken.message]).toEqual([ACCOUNT_MESSAGES.unavailable, ACCOUNT_MESSAGES.unavailable]);
+    expect(calls.order).toEqual([]);
+  });
+
+  it("is rate limited before the proof is checked, and needs a session", async () => {
+    const check = vi.fn(verifyProof);
+    const limited = deps({}, fakeAdmin({}, { allow: false }).admin);
+    expect((await runResetAccountPassword({ ...limited.deps, verifyProof: check }, form(valid))).message).toBe(ACCOUNT_MESSAGES.rateLimited);
+    const signedOut = deps({ currentUser: async () => null });
+    expect((await runResetAccountPassword({ ...signedOut.deps, verifyProof: check }, form(valid))).message).toBe(ACCOUNT_MESSAGES.signedOut);
+    expect(check).not.toHaveBeenCalled();
   });
 });

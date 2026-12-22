@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
 import type { BankAccount, CardLimits, CardNetwork, CustomField, DebitCard } from "@/lib/types";
 import { cardTiers, debitCardFace, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields, type CardBasicsErrors } from "@/lib/cards";
 import type { CardScan } from "@/lib/card-scan/parse";
@@ -16,7 +15,7 @@ import { Accordion } from "@/components/ui/accordion";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
-import { useUnsavedChanges } from "@/components/common/form-overlay";
+import { useReportUnsaved, useUnsavedChanges } from "@/components/common/form-overlay";
 import { BankMark } from "@/components/cards/bank-mark";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
@@ -26,6 +25,8 @@ import { CardSecretFields, cardCvvId, cardPinId } from "@/components/cards/card-
 import { CardControlsFields } from "@/components/cards/card-controls-fields";
 import { cardLimitId, useCardLimits } from "@/components/cards/use-card-limits";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
+import { AddAccountLink } from "@/components/debit-cards/add-account-link";
+import { clearCardDraft, peekCardDraft } from "@/components/debit-cards/card-draft-stash";
 
 export const DEBIT_CARD_FORM_ID = "debit-card-form";
 
@@ -33,6 +34,7 @@ type DebitCardFormProps = {
   card?: DebitCard;
   accounts: BankAccount[];
   defaultAccountId?: string;
+  openMore?: boolean;
   onSave: (card: DebitCard) => void;
 };
 
@@ -46,14 +48,17 @@ type Draft = Omit<DebitCard, "id" | "accountId" | "network" | "customFields" | "
 type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "cvv" | "pin" | "network" | "tier" | "customFields";
 type Errors = Partial<Record<ErrorKey, string>>;
 
+type StashedForm = { draft: Draft; customFields: CustomField[]; limits: CardLimits };
+
 const MORE_KEYS: ErrorKey[] = ["cvv", "pin", "tier", "customFields"];
 
-export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: DebitCardFormProps) {
+export function DebitCardForm({ card, accounts, defaultAccountId, openMore = false, onSave }: DebitCardFormProps) {
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
-  const [more, setMore] = useState<string[]>([]);
+  const [more, setMore] = useState<string[]>(openMore ? ["more"] : []);
   const [pickNetwork, setPickNetwork] = useState(false);
-  const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
+  const [restored] = useState(() => (card ? undefined : peekCardDraft<StashedForm>()));
+  const [customFields, setCustomFields] = useState<CustomField[]>(restored?.customFields ?? card?.customFields ?? []);
   const [draft, setDraft] = useState<Draft>(() => ({
     nickname: "",
     number: "",
@@ -61,13 +66,19 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     tier: "",
     contactless: false,
     ...card,
-    cvv: card?.cvv ?? "",
-    pin: card?.pin ?? "",
+    ...restored?.draft,
+    cvv: restored?.draft.cvv ?? card?.cvv ?? "",
+    pin: restored?.draft.pin ?? card?.pin ?? "",
     accountId: card?.accountId ?? (byId(accounts, defaultAccountId)?.id ?? (accounts.length === 1 ? accounts[0].id : undefined)),
   }));
 
-  const cardLimits = useCardLimits(card);
-  useUnsavedChanges({ draft, customFields, limits: cardLimits.limits });
+  const cardLimits = useCardLimits(restored?.limits ?? card);
+  const changed = useUnsavedChanges({ draft, customFields, limits: cardLimits.limits });
+  useReportUnsaved(Boolean(restored) || changed);
+
+  useEffect(() => {
+    if (restored) clearCardDraft();
+  }, [restored]);
 
   const fieldIds: Record<ErrorKey, string> = {
     accountId: `${id}-account`,
@@ -201,10 +212,8 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
           ) : (
             <p className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
               Every debit card belongs to a bank account.{" "}
-              <Link href="/bank-accounts?new=1" className="font-medium text-foreground underline underline-offset-4">
-                Add a bank account
-              </Link>{" "}
-              first.
+              <AddAccountLink draft={{ draft, customFields, limits: cardLimits.parsed() }} />{" "}
+              first. What you typed here is kept until the vault locks.
             </p>
           )
         }

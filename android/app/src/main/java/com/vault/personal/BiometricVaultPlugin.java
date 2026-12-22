@@ -105,7 +105,7 @@ public class BiometricVaultPlugin extends Plugin {
         void done(Cipher cipher) throws Exception;
     }
 
-    private void authenticate(PluginCall call, Cipher cipher, String title, CryptoResult result) {
+    private void authenticate(PluginCall call, Cipher cipher, String title, String subtitle, String negative, CryptoResult result) {
         if (!(getActivity() instanceof FragmentActivity)) {
             call.reject("unavailable", "unavailable");
             return;
@@ -139,12 +139,22 @@ public class BiometricVaultPlugin extends Plugin {
             );
             BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setSubtitle("Confirm it's you to open your vault")
-                .setNegativeButtonText("Use master password")
+                .setSubtitle(subtitle)
+                .setNegativeButtonText(negative)
                 .setAllowedAuthenticators(AUTHENTICATORS)
                 .setConfirmationRequired(false)
                 .build();
             prompt.authenticate(info, new BiometricPrompt.CryptoObject(cipher));
+        });
+    }
+
+    private void onVaultPage(PluginCall call, Runnable action) {
+        getBridge().executeOnMainThread(() -> {
+            if (!SmsReaderPlugin.isVaultPage(getBridge())) {
+                call.reject("unavailable", "unavailable");
+                return;
+            }
+            getBridge().execute(action);
         });
     }
 
@@ -158,6 +168,10 @@ public class BiometricVaultPlugin extends Plugin {
 
     @PluginMethod
     public void isEnrolled(PluginCall call) {
+        onVaultPage(call, () -> runIsEnrolled(call));
+    }
+
+    private void runIsEnrolled(PluginCall call) {
         String userId = call.getString("userId");
         if (userId == null) {
             call.reject("failed", "failed");
@@ -172,6 +186,10 @@ public class BiometricVaultPlugin extends Plugin {
 
     @PluginMethod
     public void enroll(PluginCall call) {
+        onVaultPage(call, () -> runEnroll(call));
+    }
+
+    private void runEnroll(PluginCall call) {
         String userId = call.getString("userId");
         String secret = call.getString("secret");
         String meta = call.getString("meta");
@@ -184,7 +202,7 @@ public class BiometricVaultPlugin extends Plugin {
             SecretKey key = createKey(userId);
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.ENCRYPT_MODE, key);
-            authenticate(call, cipher, "Turn on biometric unlock", done -> {
+            authenticate(call, cipher, "Turn on biometric unlock", "Confirm it's you to finish setup", "Cancel", done -> {
                 byte[] sealed;
                 try {
                     sealed = done.doFinal(plain);
@@ -208,6 +226,10 @@ public class BiometricVaultPlugin extends Plugin {
 
     @PluginMethod
     public void readMeta(PluginCall call) {
+        onVaultPage(call, () -> runReadMeta(call));
+    }
+
+    private void runReadMeta(PluginCall call) {
         String userId = call.getString("userId");
         if (userId == null) {
             call.reject("failed", "failed");
@@ -220,6 +242,10 @@ public class BiometricVaultPlugin extends Plugin {
 
     @PluginMethod
     public void unlock(PluginCall call) {
+        onVaultPage(call, () -> runUnlock(call));
+    }
+
+    private void runUnlock(PluginCall call) {
         String userId = call.getString("userId");
         if (userId == null) {
             call.reject("failed", "failed");
@@ -241,7 +267,7 @@ public class BiometricVaultPlugin extends Plugin {
             }
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
-            authenticate(call, cipher, "Unlock Vault", done -> {
+            authenticate(call, cipher, "Unlock Vault", "Confirm it's you to open your vault", "Use master password", done -> {
                 byte[] plain = done.doFinal(Base64.decode(ct, Base64.NO_WRAP));
                 JSObject out = new JSObject();
                 out.put("secret", Base64.encodeToString(plain, Base64.NO_WRAP | Base64.URL_SAFE | Base64.NO_PADDING));
@@ -258,6 +284,10 @@ public class BiometricVaultPlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
+        onVaultPage(call, () -> runClear(call));
+    }
+
+    private void runClear(PluginCall call) {
         String userId = call.getString("userId");
         if (userId != null) wipe(userId);
         call.resolve();

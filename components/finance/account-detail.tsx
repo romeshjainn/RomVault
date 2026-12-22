@@ -1,7 +1,9 @@
-import { Info, Layers, LayoutDashboard, ListPlus, Lock, type LucideIcon } from "lucide-react";
+import { Info, Layers, LayoutDashboard, ListPlus, Lock, Pencil, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { FieldList, type FieldSpec } from "@/components/finance/field-list";
+import { ItemActionsMenu, type ItemAction } from "@/components/finance/item-actions-menu";
 import { Section } from "@/components/finance/section";
 
 export type AccountSectionId = "overview" | "information" | "custom" | "additional";
@@ -70,10 +72,13 @@ type AccountDetailHeaderProps = {
   title: string;
   badge?: React.ReactNode;
   subtitle?: string;
-  actions?: React.ReactNode;
+  editLabel?: string;
+  onEdit?: () => void;
+  menuLabel?: string;
+  menuActions?: ItemAction[];
 };
 
-export function AccountDetailHeader({ leading, title, badge, subtitle, actions }: AccountDetailHeaderProps) {
+export function AccountDetailHeader({ leading, title, badge, subtitle, editLabel = "Edit", onEdit, menuLabel, menuActions = [] }: AccountDetailHeaderProps) {
   return (
     <div className="flex items-center gap-3">
       {leading}
@@ -84,7 +89,14 @@ export function AccountDetailHeader({ leading, title, badge, subtitle, actions }
         </div>
         {subtitle && <p className="truncate text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      {actions}
+      <div className="flex shrink-0">
+        {onEdit && (
+          <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-foreground md:size-9" aria-label={editLabel} onClick={onEdit}>
+            <Pencil aria-hidden />
+          </Button>
+        )}
+        <ItemActionsMenu label={menuLabel} actions={menuActions} />
+      </div>
     </div>
   );
 }

@@ -30,10 +30,5 @@ export function DashboardSection({ title, description, count, action, className,
   );
 }
 
-export const dashboardPanelClass = "rounded-xl border bg-card p-1.5 shadow-card";
-
-export const dashboardRowClass =
-  "flex min-h-14 items-center gap-3 rounded-lg px-2.5 py-2 outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
-
 export const dashboardLinkClass =
-  "inline-flex h-11 shrink-0 items-center rounded-md px-2 text-[13px] font-semibold text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-8";
+  "inline-flex h-11 shrink-0 items-center rounded-md px-2 text-sm font-semibold text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-8";

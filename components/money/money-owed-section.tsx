@@ -3,7 +3,6 @@
 import { HandCoins, Plus } from "lucide-react";
 import type { Debt } from "@/lib/types";
 import { getDebts } from "@/lib/finance/selectors";
-import { getFinancialSummary } from "@/lib/money";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
@@ -13,13 +12,12 @@ import { useDebtEditor } from "@/components/money/use-debt-editor";
 
 export const pendingDebts = (debts: Debt[], direction: Debt["direction"]) => debts.filter((debt) => debt.direction === direction && !debt.settledAt && debt.amount > 0);
 
-export function MoneyOwedSection({ show }: { show: boolean }) {
+export function MoneyOwedSection({ show, personalDebts, receivables }: { show: boolean; personalDebts: number; receivables: number }) {
   const state = useVault();
   const editor = useDebtEditor();
   const debts = getDebts(state);
   const owe = pendingDebts(debts, "i-owe");
   const owedToMe = pendingDebts(debts, "owed-to-me");
-  const { personalDebts, receivables } = getFinancialSummary(state);
 
   const list = (items: Debt[]) => <DebtList debts={items} show={show} onEdit={editor.edit} onPay={editor.pay} onSettle={editor.settle} onDelete={editor.remove} />;
 

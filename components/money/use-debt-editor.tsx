@@ -15,7 +15,7 @@ import { DebtPaymentForm } from "@/components/money/debt-payment-form";
 type Editing = { debt?: Debt; direction: DebtDirection; session: number };
 
 export function useDebtEditor() {
-  const { preferences, debts: stored, actions } = useVault();
+  const { preferences, debts: stored, bankAccounts, holdings, actions } = useVault();
   const finance = useFinance();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -45,7 +45,16 @@ export function useDebtEditor() {
     report(result, input.amount >= debt.amount ? `${debt.counterparty} settled` : "Payment recorded", () => setPayOpen(false));
   }
 
+  function openPayment(debt: Debt) {
+    setPaying(debt);
+    setPayOpen(true);
+  }
+
   async function settle(debt: Debt) {
+    if (bankAccounts.length > 0 || holdings.some(({ kind }) => kind === "wallet" || kind === "cash")) {
+      openPayment(debt);
+      return;
+    }
     const result = await finance.settleDebt({ debtId: debt.id, amount: debt.amount, on: todayIso() });
     report(result, `${debt.counterparty} settled`);
   }
@@ -81,10 +90,7 @@ export function useDebtEditor() {
       setEditing((current) => ({ debt, direction: debt.direction, session: (current?.session ?? 0) + 1 }));
       setFormOpen(true);
     },
-    pay: (debt: Debt) => {
-      setPaying(debt);
-      setPayOpen(true);
-    },
+    pay: openPayment,
     settle,
     remove,
   };

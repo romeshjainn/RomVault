@@ -10,9 +10,9 @@ import { ContactChip } from "@/components/contacts/contact-chip";
 import { PrimaryMarker } from "@/components/contacts/primary-marker";
 import { contactKinds } from "@/components/contacts/contact-kinds";
 
-type ContactRowProps = { contact: Contact; usedBy: number; onOpen: () => void };
+type ContactRowProps = { contact: Contact; usedBy: number; onOpen: () => void; menu?: React.ReactNode };
 
-export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
+export function ContactRow({ contact, usedBy, onOpen, menu }: ContactRowProps) {
   const { copied, copy } = useCopy();
   const usage = usedBy > 0 ? `Used in ${plural(usedBy, "item")}` : "Not used yet";
   const noun = contactKinds[contact.kind].noun;
@@ -28,7 +28,7 @@ export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
         <ContactChip kind={contact.kind} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-mono text-sm font-medium tabular-nums">{contact.value}</span>
+            <span className={cn("truncate text-sm font-medium", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
             {contact.primary && <PrimaryMarker />}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -49,6 +49,7 @@ export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
+      {menu}
     </li>
   );
 }

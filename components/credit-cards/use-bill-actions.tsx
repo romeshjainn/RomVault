@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import type { CardStatement, CreditCard } from "@/lib/types";
 import { withOutstanding } from "@/lib/balances";
 import {
+  billAccounts,
+  billDebitKey,
   isOpenStatement,
   markStatementPaid,
   outstandingAfterBill,
@@ -15,18 +17,27 @@ import {
   type CardBill,
   type StatementInput,
 } from "@/lib/card-bills";
+import { activeTransactions } from "@/lib/finance/history";
+import { useFinance } from "@/lib/finance/use-finance";
 import { haptic } from "@/lib/haptics";
-import { byId } from "@/lib/selectors";
+import { accountLabel, byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { BillForm } from "@/components/credit-cards/bill-form";
+import { PayBillForm, type PayBillInput } from "@/components/credit-cards/pay-bill-form";
 
 export function useBillActions() {
-  const { creditCards, transactions, actions } = useVault();
+  const { creditCards, bankAccounts, transactions, actions } = useVault();
+  const finance = useFinance();
   const [target, setTarget] = useState<{ cardId: string; statementId?: string } | undefined>();
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
+  const [paying, setPaying] = useState<{ cardId: string; statementId: string } | undefined>();
+  const [payOpen, setPayOpen] = useState(false);
   const card = byId(creditCards, target?.cardId);
   const statement = card?.statements?.find((entry) => entry.id === target?.statementId);
+  const payingCard = byId(creditCards, paying?.cardId);
+  const payingStatement = payingCard?.statements?.find((entry) => entry.id === paying?.statementId);
 
   function commit(before: CreditCard, next: CreditCard, message: string) {
     actions.save("creditCards", next);
@@ -40,7 +51,40 @@ export function useBillActions() {
     setOpen(true);
   }
 
+  function hasBankDebit(cardId: string, statementId: string) {
+    const key = billDebitKey(cardId, statementId);
+    return activeTransactions(transactions).some(({ idempotencyKey }) => idempotencyKey === key);
+  }
+
   function markPaid(owner: CreditCard, entry?: CardStatement) {
+    if (!entry || !isOpenStatement(entry) || billAccounts(bankAccounts).length === 0 || hasBankDebit(owner.id, entry.id)) {
+      markPaidOnly(owner, entry);
+      return;
+    }
+    setPaying({ cardId: owner.id, statementId: entry.id });
+    setSession((value) => value + 1);
+    setPayOpen(true);
+  }
+
+  async function handlePay(input: PayBillInput) {
+    if (!payingCard || !payingStatement) return;
+    const account = byId(bankAccounts, input.accountId);
+    const result = await finance.payCardBill({ cardId: payingCard.id, statementId: payingStatement.id, ...input });
+    if (!result.ok) {
+      toast.error(result.reason);
+      return;
+    }
+    setPayOpen(false);
+    if (result.duplicate) toast.info("This bill is already marked as paid");
+    else toastWithUndo(`${payingCard.nickname} marked as paid`, result.undo, account && `Paid from ${accountLabel(account)}`);
+  }
+
+  function handlePayWithoutAccount() {
+    setPayOpen(false);
+    if (payingCard && isOpenStatement(payingStatement)) markPaidOnly(payingCard, payingStatement);
+  }
+
+  function markPaidOnly(owner: CreditCard, entry?: CardStatement) {
     const current = byId(creditCards, owner.id) ?? owner;
     const next = entry
       ? withOutstanding(markStatementPaid(current, entry.id), outstandingAfterPayment(current, entry.amount, transactions))
@@ -71,7 +115,7 @@ export function useBillActions() {
     markPaid(card, statement);
   }
 
-  const overlay = card && (
+  const billForm = card && (
     <BillForm
       key={`bill-${session}`}
       open={open}
@@ -82,6 +126,23 @@ export function useBillActions() {
       onRemove={statement ? handleRemove : undefined}
       onMarkPaid={!statement || isOpenStatement(statement) ? handleMarkPaid : undefined}
     />
+  );
+
+  const overlay = (
+    <>
+      {billForm}
+      {payingCard && payingStatement && (
+        <PayBillForm
+          key={`pay-${session}`}
+          open={payOpen}
+          onOpenChange={setPayOpen}
+          card={payingCard}
+          statement={payingStatement}
+          onPay={handlePay}
+          onPayWithoutAccount={handlePayWithoutAccount}
+        />
+      )}
+    </>
   );
 
   return {

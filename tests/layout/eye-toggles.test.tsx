@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetPrivacyMask } from "@/lib/privacy-mask";
 import { resetShownAmounts } from "@/lib/show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
@@ -22,6 +23,7 @@ beforeEach(() => {
   root = createRoot(host);
   vault.masked = false;
   resetShownAmounts();
+  resetPrivacyMask();
 });
 
 afterEach(() => {
@@ -53,8 +55,8 @@ describe("eye toggles share one convention", () => {
     expect(button().hasAttribute("title")).toBe(false);
     expect(icon()).toMatch(/lucide-eye(?!-off)/);
 
-    vault.masked = true;
-    act(() => root.render(<PrivacyToggle />));
+    act(() => button().click());
+    expect(vault.setPreference).not.toHaveBeenCalled();
     expect(button().getAttribute("aria-label")).toBe("Show sensitive values");
     expect(button().getAttribute("aria-pressed")).toBe("true");
     expect(icon()).toContain("lucide-eye-off");

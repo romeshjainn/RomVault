@@ -104,6 +104,8 @@ const EVENT_LABELS: Record<SecurityEventKind, { label: string; tone: SecurityEve
   remote_recovery_opened: { label: "Remote recovery opened", tone: "warning" },
   remote_recovery_used: { label: "Master password reset with remote recovery", tone: "warning" },
   remote_recovery_locked: { label: "Remote recovery locked after wrong answers", tone: "warning" },
+  sign_in_failed: { label: "Wrong password at sign-in", tone: "warning" },
+  sign_in_locked: { label: "Sign-in paused after too many attempts", tone: "warning" },
 };
 
 export function describeSecurityEvent(kind: string): { label: string; tone: SecurityEventTone } {

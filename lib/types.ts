@@ -348,6 +348,7 @@ export type CardStatement = {
   dueDate: string;
   amount: number;
   paidOn?: string;
+  paidFromAccountId?: string;
 };
 
 export type CreditCard = BalanceTracking & CardLimits & {
@@ -470,6 +471,8 @@ export type Reminder = {
   salary?: SalaryConfig;
   recharge?: { provider?: string; number?: string; validUntil: string; remindOn?: string };
   debtId?: string;
+  links?: ItemRef[];
+  history?: { paidOn: string; dueOn: string; amount?: number }[];
   createdAt: string;
   updatedAt: string;
 };
@@ -525,5 +528,6 @@ export type Preferences = {
   pinnedModules?: string[];
   moneyOrder?: MoneyCategoryId[];
   lastBackupAt?: string;
+  setupDismissed?: boolean;
   migrationsApplied?: { id: string; appliedAt: string }[];
 };

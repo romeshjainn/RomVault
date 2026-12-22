@@ -9,7 +9,7 @@ import type { Vehicle } from "@/lib/types";
 import { plural } from "@/lib/format";
 import { getLicence } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
-import { getRenewals, isMissingPaper, needsAttention, vehicleName } from "@/lib/vehicles";
+import { getRenewals, isMissingPaper, needsAttention, vehicleName, type Renewal } from "@/lib/vehicles";
 import { Button } from "@/components/ui/button";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
@@ -29,6 +29,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   const [activeId, setActiveId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
   const [editingId, setEditingId] = useState<string>();
+  const [focus, setFocus] = useState<Renewal["key"]>();
   const [prevParams, setPrevParams] = useState({ initialId, startAdding });
 
   if (prevParams.initialId !== initialId || prevParams.startAdding !== startAdding) {
@@ -51,7 +52,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   const active = vehicles[activeIndex];
   useTrackAccess("vehicles", active?.id);
   const editing = vehicles.find((vehicle) => vehicle.id === editingId);
-  const renewals = vehicles.flatMap(getRenewals);
+  const renewals = vehicles.flatMap((vehicle) => getRenewals(vehicle, vault.documents));
   const attention = renewals.filter(needsAttention).length;
   const missing = renewals.filter(isMissingPaper).length;
   const missingLink = Boolean(initialId) && activeId === initialId && foundIndex === -1;
@@ -64,11 +65,13 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   );
 
   function openAdd() {
+    setFocus(undefined);
     setEditingId(undefined);
     setFormOpen(true);
   }
 
-  function openEdit() {
+  function openEdit(key?: Renewal["key"]) {
+    setFocus(key);
     setEditingId(active?.id);
     setFormOpen(true);
   }
@@ -105,6 +108,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
         onOpenChange={setFormOpen}
         vehicle={editing}
         nextIndex={vehicles.length}
+        focus={focus}
         onSave={handleSave}
       />
     </>
@@ -117,7 +121,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
         <EmptyState
           icon={Car}
           title="Your garage is empty"
-          description="Add your car or bike to keep its RC, insurance and PUC in one place, with reminders before they expire."
+          description="Add your car or bike to keep its RC, insurance and PUC in one place, with renewals flagged before they expire."
         >
           <Button className="h-11 px-4 md:h-9" onClick={openAdd}>
             <Plus aria-hidden />
@@ -158,7 +162,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
           <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:text-lg">{vehicleName(active)}</h2>
           <VehicleActions
             vehicle={active}
-            onEdit={openEdit}
+            onEdit={() => openEdit()}
             onDelete={() => deleteVehicle(active)}
           />
         </section>

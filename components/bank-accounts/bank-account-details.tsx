@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { ClipboardCopy, Pencil, Plus, Share2, Star, Trash2 } from "lucide-react";
+import { ChevronDown, ClipboardCopy, Plus, Share2, Star, Trash2 } from "lucide-react";
 import type { BankAccount, Contact, CreditCard, DebitCard } from "@/lib/types";
 import { bankFace, bankNameOf, banks } from "@/lib/banks";
 import { endingOf, formatDate, lastFour, plural } from "@/lib/format";
@@ -15,10 +15,11 @@ import { BankMark } from "@/components/cards/bank-mark";
 import { customSection } from "@/components/cards/custom-section";
 import { DetailBlock } from "@/components/cards/detail-block";
 import { AccountDetail, AccountDetailHeader, EncryptedNote } from "@/components/finance/account-detail";
-import type { FieldSpec } from "@/components/finance/field-list";
-import { ItemActionsMenu } from "@/components/finance/item-actions-menu";
+import { AddDetailsButton } from "@/components/finance/add-details-button";
+import { isFilled, missingDetailsLabel, type FieldSpec } from "@/components/finance/field-list";
 import { LinkedFace, LinkedRow, LinkedValue } from "@/components/finance/linked-row";
 import { BalanceHistory } from "@/components/money/balance-history";
+import { TransactionHistory } from "@/components/money/transaction-history";
 import { EditableBalance } from "@/components/money/editable-balance";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
@@ -41,17 +42,6 @@ function contactNode(contact?: Contact) {
   return contact ? <LinkedValue href={`/emails-mobile?id=${contact.id}`}>{contact.value}</LinkedValue> : undefined;
 }
 
-function isFilled(field: FieldSpec) {
-  return field.node != null || Boolean(field.value);
-}
-
-function missingDetailsLabel(fields: FieldSpec[]) {
-  const names = fields.filter((field) => !isFilled(field)).map((field) => field.label.replace(/ \(.*\)$/, ""));
-  if (names.length === 0) return undefined;
-  const shown = names.slice(0, 3).join(", ");
-  return `Add missing details (${shown}${names.length > 3 ? "…" : ""})`;
-}
-
 export function BankAccountDetails({
   account,
   debitCards,
@@ -70,7 +60,7 @@ export function BankAccountDetails({
   const history = account.balanceHistory ?? [];
   const linkedCount = debitCards.length + autopayCards.length;
   const ending = lastFour(account.accountNumber);
-  const { actions } = useVault();
+  const { actions, transactions } = useVault();
   const revealNumber = useCallback(() => actions.reveal("bankAccounts", account.id).then((item) => item?.accountNumber ?? null), [actions, account.id]);
   const face = bankFace(account.bank, account.bankName);
 
@@ -116,21 +106,20 @@ export function BankAccountDetails({
             )
           }
           subtitle={[account.nickname, account.type, ending && `•••• ${ending}`].filter(Boolean).join(" · ")}
-          actions={
-            <ItemActionsMenu
-              label="More actions"
-              actions={[
-                { id: "primary", label: "Make primary", icon: Star, onSelect: onMakePrimary, hidden: Boolean(account.primary) },
-                {
-                  id: "delete",
-                  label: debitCards.length > 0 ? `Delete account and ${plural(debitCards.length, "debit card")}` : "Delete account",
-                  icon: Trash2,
-                  onSelect: onDelete,
-                  destructive: true,
-                },
-              ]}
-            />
-          }
+          editLabel="Edit account"
+          onEdit={onEdit}
+          menuActions={[
+            { id: "copy", label: "Copy full details", icon: ClipboardCopy, onSelect: onCopy },
+            { id: "share", label: "Share details", icon: Share2, onSelect: onShare },
+            { id: "primary", label: "Make primary", icon: Star, onSelect: onMakePrimary, hidden: Boolean(account.primary) },
+            {
+              id: "delete",
+              label: debitCards.length > 0 ? `Delete account and ${plural(debitCards.length, "debit card")}` : "Delete account",
+              icon: Trash2,
+              onSelect: onDelete,
+              destructive: true,
+            },
+          ]}
         />
       }
       sections={[
@@ -139,24 +128,7 @@ export function BankAccountDetails({
           meta: ending ? `${bankName} •••• ${ending}` : bankName,
           children: (
             <div className="space-y-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <EditableBalance entry={bankEntry(account)} label="Current balance" show={showBalance} />
-                <div className="grid grid-cols-3 gap-2 sm:flex">
-                  <Button variant="outline" className="h-11 sm:h-9" aria-label="Copy details" onClick={onCopy}>
-                    <ClipboardCopy aria-hidden />
-                    Copy
-                  </Button>
-                  <Button variant="outline" className="h-11 sm:h-9" aria-label="Share details" onClick={onShare}>
-                    <Share2 aria-hidden />
-                    Share
-                  </Button>
-                  <Button variant="outline" className="h-11 sm:h-9" aria-label="Edit account" onClick={onEdit}>
-                    <Pencil aria-hidden />
-                    Edit
-                  </Button>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">Tap the card to see its account number, IFSC and UPI ID</p>
+              <EditableBalance entry={bankEntry(account)} label="Current balance" show={showBalance} />
               <DetailBlock
                 title="Linked cards"
                 meta={
@@ -215,12 +187,18 @@ export function BankAccountDetails({
                     <BalanceHistory history={history} show={showBalance} />
                   </DetailBlock>
                 )}
-                {missingLabel && (
-                  <Button variant="ghost" className="-mx-2.5 mt-1 h-11 max-w-full justify-start px-2.5 text-muted-foreground hover:text-foreground md:h-9" onClick={onAddMissing}>
-                    <Plus aria-hidden />
-                    <span className="truncate">{missingLabel}</span>
-                  </Button>
+                {transactions.some((entry) => entry.target.id === account.id) && (
+                  <details className="group">
+                    <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 text-sm font-medium shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      Transactions
+                      <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden />
+                    </summary>
+                    <div className="mt-2">
+                      <TransactionHistory show={showBalance} targetId={account.id} />
+                    </div>
+                  </details>
                 )}
+                {missingLabel && <AddDetailsButton label={missingLabel} onClick={onAddMissing} />}
               </>
             ) : undefined,
         },

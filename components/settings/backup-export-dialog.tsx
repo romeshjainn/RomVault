@@ -53,7 +53,8 @@ function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExport
         onProgress: (progress) => setPhase({ step: "working", progress }),
       });
       setPassword("");
-      downloadTextFile(result.text, result.filename, BACKUP_MIME_TYPE);
+      const saved = await downloadTextFile(result.text, result.filename, BACKUP_MIME_TYPE);
+      if (!saved) return setPhase({ step: "form", error: "The backup wasn't saved to this device. Try again." });
       actions.setPreference("lastBackupAt", nowIso());
       setPhase({
         step: "done",
@@ -100,7 +101,7 @@ function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExport
           <Button
             variant="outline"
             className="h-11 w-full gap-1.5 md:h-9"
-            onClick={() => downloadTextFile(phase.text, phase.filename, BACKUP_MIME_TYPE)}
+            onClick={() => void downloadTextFile(phase.text, phase.filename, BACKUP_MIME_TYPE)}
           >
             <Download aria-hidden />
             Download again
@@ -128,7 +129,7 @@ function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExport
           {working && <BackupProgress kind="export" progress={phase.progress} />}
           <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
             Pending changes on this device are synced first. Files are downloaded and checked before they&apos;re added, so large vaults
-            can take a few minutes.
+            can take a few minutes. Item contents are encrypted; counts and dates are not.
           </p>
         </form>
       )}

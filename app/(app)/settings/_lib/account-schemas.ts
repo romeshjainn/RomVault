@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { currentPassword, loginKdf, loginVerifier } from "@/lib/auth/schemas";
+import { PROOF_RE } from "@/lib/recovery/remote-crypto";
 
 export const DELETE_CONFIRMATION = "DELETE";
 
@@ -13,6 +14,8 @@ export const changeAccountPasswordSchema = z
     error: "Choose a password that's different from your current one.",
     path: ["password"],
   });
+
+export const resetAccountPasswordSchema = z.object({ proof: z.string().regex(PROOF_RE), password: loginVerifier, loginKdf });
 
 export const deleteAccountSchema = z.object({
   password: currentPassword,
@@ -42,6 +45,7 @@ export type SettingsActionState = {
 export const initialSettingsActionState: SettingsActionState = { status: "idle" };
 
 export const ACCOUNT_MESSAGES = {
+  wrongProof: "Vault couldn't confirm this reset. Your sign-in password hasn't changed.",
   wrongPassword: "That password is incorrect.",
   rateLimited: "Too many attempts. Wait a few minutes and try again.",
   signedOut: "Your session has ended. Sign in again to continue.",

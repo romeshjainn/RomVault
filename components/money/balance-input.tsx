@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sameAmount } from "@/lib/balances";
+import { localDateIso, todayIso } from "@/lib/format";
 import {
   formatMoney,
   moneyToInput,
@@ -26,6 +27,7 @@ type BalanceInputProps = {
   autoFocus?: boolean;
   spend?: "subtract" | "add";
   saveLabel?: string;
+  updatedOn?: string;
   className?: string;
 } & Pick<React.ComponentProps<"input">, "enterKeyHint" | "aria-describedby">;
 
@@ -85,6 +87,7 @@ export function BalanceInput({
   autoFocus = false,
   spend,
   saveLabel,
+  updatedOn,
   enterKeyHint = "done",
   className,
   "aria-describedby": describedBy,
@@ -117,7 +120,11 @@ export function BalanceInput({
         mode,
         spend,
       );
-      if (amount !== undefined && edit) latest.current.onCommit(amount, edit);
+      if (amount === undefined || !edit) return;
+      pending.current = null;
+      setDraft(null);
+      setMode("set");
+      latest.current.onCommit(amount, edit);
     }
     function flushWhenHidden() {
       if (document.visibilityState === "hidden") flush();
@@ -175,6 +182,18 @@ export function BalanceInput({
     input.current?.focus();
   }
 
+  function moveMode(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step || !spend) return;
+    event.preventDefault();
+    const options = MODES[spend];
+    const index = (options.findIndex((option) => option.mode === mode) + step + options.length) % options.length;
+    const next = options[index].mode;
+    setMode(next);
+    change(next === "set" ? inputOf(value) : "");
+    event.currentTarget.querySelectorAll("button")[index]?.focus();
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -188,23 +207,25 @@ export function BalanceInput({
   }
 
   return (
-    <div ref={wrapper} className={cn("min-w-0", className)}>
+    <div ref={wrapper} className={cn("group min-w-0", className)}>
       {spend && (
         <div
           role="group"
           aria-label={`${label}: how to update`}
-          className="mb-1 flex rounded-lg border bg-muted p-0.5"
+          className={cn("mb-1 rounded-lg border bg-muted p-0.5", mode === "set" ? "hidden group-focus-within:flex" : "flex")}
+          onKeyDown={moveMode}
         >
           {MODES[spend].map((option) => (
             <button
               key={option.mode}
               type="button"
               aria-pressed={mode === option.mode}
+              tabIndex={mode === option.mode ? 0 : -1}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => selectMode(option.mode)}
               onBlur={handleBlur}
               className={cn(
-                "relative h-7 min-w-0 flex-1 truncate rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-y-2 after:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                "relative h-9 min-w-0 flex-1 truncate rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 md:h-7 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                 mode === option.mode && "bg-card text-foreground shadow-xs",
               )}
             >
@@ -234,7 +255,7 @@ export function BalanceInput({
                   : !show && value !== undefined
                     ? "••••••"
                     : value !== undefined && value < 0
-                      ? `${formatMoney(-value)} surplus`
+                      ? `${formatMoney(-value)} credit balance`
                       : "0"
             }
             value={draft ?? (mode === "set" && show ? inputOf(value) : "")}
@@ -260,6 +281,11 @@ export function BalanceInput({
           </Button>
         )}
       </div>
+      {mode !== "set" && updatedOn && localDateIso(new Date(updatedOn)) === todayIso() && (
+        <p className="mt-1 text-right text-xs text-muted-foreground">
+          This balance was updated today. Use {spend === "add" ? "Set owed" : "Set balance"} if this is already in it.
+        </p>
+      )}
       {error && (
         <p
           id={`${id}-error`}

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   download: vi.fn(),
   saved: [] as string[],
   toasts: [] as { kind: string; message: string }[],
+  options: undefined as { description?: string; action?: { label: string; onClick: () => void } } | undefined,
   sync: {
     phase: "ready" as "ready" | "loading" | "error",
     status: { state: "idle", pending: 0, failed: 0 } as unknown as SyncStatus,
@@ -21,7 +22,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => {
-  const record = (kind: string) => (message: string) => {
+  const record = (kind: string) => (message: string, options?: typeof mocks.options) => {
+    mocks.options = options;
     mocks.toasts.push({ kind, message });
     return "t";
   };
@@ -117,6 +119,11 @@ describe("useDownloadFiles", () => {
     await download([storedFile("f1", "a.pdf"), storedFile("f2", "b.pdf")]);
     expect(mocks.saved).toEqual(["a.pdf"]);
     expect(mocks.toasts.at(-1)).toEqual({ kind: "error", message: "Saved 1 of 2 files" });
+    expect(mocks.options?.description).toContain("b.pdf:");
+
+    mocks.download.mockResolvedValueOnce({ bytes: new Uint8Array(1), mime: "application/pdf", kind: "pdf" });
+    mocks.options?.action?.onClick();
+    await vi.waitFor(() => expect(mocks.saved).toEqual(["a.pdf", "b.pdf"]));
   });
 
   it("refuses when locked and when nothing is uploaded", async () => {

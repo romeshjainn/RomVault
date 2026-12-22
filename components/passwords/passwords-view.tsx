@@ -1,11 +1,12 @@
 "use client";
 
+import { SectionHeading } from "@/components/common/section-heading";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Plus, SearchX, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Credential } from "@/lib/types";
-import { nowIso, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { byId } from "@/lib/selectors";
 import { haptic } from "@/lib/haptics";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
@@ -19,6 +20,9 @@ import {
   sortCredentials,
   type CredentialSort,
   type PlatformGroup,
+  safeHref,
+  touched,
+  MISSING_LINK_MS,
 } from "@/lib/credentials";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -35,7 +39,6 @@ import { CredentialForm, CREDENTIAL_FORM_ID } from "@/components/passwords/crede
 import { GeneratorDialog } from "@/components/passwords/generator-dialog";
 import { PasswordHealthPanel } from "@/components/passwords/password-health-panel";
 
-const MISSING_LINK_MS = 1500;
 
 const issueLabels: Record<HealthIssue, string> = { weak: "Weak", reused: "Reused", old: "Older than a year" };
 
@@ -44,13 +47,13 @@ function isHealthIssue(filter: PasswordFilter): filter is HealthIssue {
 }
 const OVERLAY_EXIT_MS = 200;
 
-type PasswordsViewProps = { initialId?: string; startAdding?: boolean };
+type PasswordsViewProps = { initialId?: string; startAdding?: boolean; initialFilter?: PasswordFilter };
 
 function ListSection({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
     <section className="space-y-1">
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline justify-between gap-3 bg-background py-2 md:top-16">
-        <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+        <SectionHeading level={3}>{title}</SectionHeading>
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </div>
       <div className="overflow-hidden rounded-xl border bg-card shadow-card">
@@ -69,10 +72,10 @@ function ListSection({ title, meta, children }: { title: string; meta?: string; 
   );
 }
 
-export function PasswordsView({ initialId, startAdding = false }: PasswordsViewProps) {
+export function PasswordsView({ initialId, startAdding = false, initialFilter }: PasswordsViewProps) {
   const { credentials, contacts, actions } = useVault();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<PasswordFilter>("all");
+  const [filter, setFilter] = useState<PasswordFilter>(initialFilter ?? "all");
   const [sort, setSort] = useState<CredentialSort>("name");
   const [selectedId, setSelectedId] = useState<string | undefined>(initialId);
   const [detailOpen, setDetailOpen] = useState(Boolean(initialId && byId(credentials, initialId)));
@@ -83,12 +86,13 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   const [generated, setGenerated] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [prevLink, setPrevLink] = useState({ initialId, startAdding });
+  const [prevLink, setPrevLink] = useState({ initialId, startAdding, initialFilter });
   const [shown, setShown] = useState<Credential | undefined>();
   const [pendingId, setPendingId] = useState(initialId && !byId(credentials, initialId) ? initialId : undefined);
 
-  if (prevLink.initialId !== initialId || prevLink.startAdding !== startAdding) {
-    setPrevLink({ initialId, startAdding });
+  if (prevLink.initialId !== initialId || prevLink.startAdding !== startAdding || prevLink.initialFilter !== initialFilter) {
+    setPrevLink({ initialId, startAdding, initialFilter });
+    if (initialFilter && initialFilter !== prevLink.initialFilter) setFilter(initialFilter);
     if (initialId && initialId !== prevLink.initialId) {
       if (byId(credentials, initialId)) {
         setSelectedId(initialId);
@@ -120,7 +124,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
     return () => window.clearTimeout(timer);
   }, [pendingId]);
 
-  const linkConsumed = Boolean(initialId || startAdding) && !detailOpen && !formOpen && !pendingId;
+  const linkConsumed = Boolean(initialId || startAdding || initialFilter) && !detailOpen && !formOpen && !pendingId;
   useEffect(() => {
     if (linkConsumed) router.replace("/passwords", { scroll: false });
   }, [linkConsumed, router]);
@@ -130,6 +134,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   const selected = byId(credentials, selectedId);
   useTrackAccess("credentials", selected?.id, detailOpen);
   if (selected && selected !== shown) setShown(selected);
+  const [changingPassword, setChangingPassword] = useState(false);
   const editing = byId(credentials, editingId);
 
   const counts = useMemo(() => {
@@ -156,7 +161,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
 
   function touch(credential: Credential) {
     const current = byId(credentials, credential.id) ?? credential;
-    actions.save("credentials", { ...current, lastUsedAt: nowIso() });
+    actions.save("credentials", touched(current));
   }
 
   function openDetail(credential: Credential) {
@@ -164,7 +169,8 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
     setDetailOpen(true);
   }
 
-  function openForm(credential?: Credential, fromDetail = false) {
+  function openForm(credential?: Credential, fromDetail = false, changePassword = false) {
+    setChangingPassword(changePassword);
     setEditingId(credential?.id);
     setReturnToDetail(fromDetail);
     setDetailOpen(false);
@@ -199,7 +205,12 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   function handleSave(credential: Credential) {
     actions.save("credentials", credential);
     haptic("success");
-    toast.success(editing ? `${credential.name} saved` : `${credential.name} added`);
+    const loginPage = safeHref(credential.url);
+    if (changingPassword) {
+      toast.success(`${credential.name} password updated`, {
+        action: loginPage ? { label: "Open login page", onClick: () => window.open(loginPage, "_blank", "noopener,noreferrer") } : undefined,
+      });
+    } else toast.success(editing ? `${credential.name} saved` : `${credential.name} added`);
     if (!editing) setSelectedId(credential.id);
     handleFormOpenChange(false);
   }
@@ -299,7 +310,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
         formId={CREDENTIAL_FORM_ID}
         submitLabel={editing ? "Save changes" : "Add password"}
       >
-        <CredentialForm key={editing?.id ?? `new-${generated}`} initialPassword={generated} credential={editing} contacts={contacts} credentials={credentials} onSave={handleSave} />
+        <CredentialForm key={editing?.id ?? `new-${generated}`} initialPassword={generated} changingPassword={changingPassword} credential={editing} contacts={contacts} credentials={credentials} onSave={handleSave} />
       </FormOverlay>
       <GeneratorDialog open={generatorOpen} onOpenChange={setGeneratorOpen} onSave={saveGenerated} />
       {shown && (
@@ -309,6 +320,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
           open={detailOpen && Boolean(selected)}
           onOpenChange={setDetailOpen}
           onEdit={() => selected && openForm(selected, true)}
+          onChangePassword={() => selected && openForm(selected, true, true)}
           onDelete={() => selected && requestDelete(selected)}
           onTogglePin={() => selected && togglePin(selected)}
           onUsed={() => selected && touch(selected)}

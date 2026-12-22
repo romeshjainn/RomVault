@@ -64,7 +64,7 @@ export function FaceHeader({ bank, bankName, title, subtitle, trailing, as }: Fa
       <FaceLogo bank={bank} bankName={bankName} />
       <Tag className="min-w-0 flex-1">
         <Line className="block truncate text-sm font-semibold tracking-tight">{title ?? bankNameOf(bank, bankName)}</Line>
-        {subtitle && <Line className="block truncate text-xs text-face-foreground/75">{subtitle}</Line>}
+        {subtitle && <Line className="block truncate text-xs text-face-foreground/80">{subtitle}</Line>}
       </Tag>
       {trailing}
     </Tag>

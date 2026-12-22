@@ -44,6 +44,11 @@ export function takeHandoffPassword(): string | null {
   return held.password;
 }
 
+export function heldLoginState(password: string): "current" | "outdated" | "unknown" {
+  if (!held) return "unknown";
+  return held.derived && held.password === password ? "current" : "outdated";
+}
+
 export function takeOutdatedLoginSecret(password: string): string | null {
   const current = held;
   clearPasswordHandoff();

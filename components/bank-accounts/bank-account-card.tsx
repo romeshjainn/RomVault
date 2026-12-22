@@ -28,7 +28,7 @@ export function BankAccountCard({ account, showBalance, cardCount }: BankAccount
 
       <span className="flex items-end justify-between gap-3">
         <span className="min-w-0">
-          <span className="block text-xs text-face-foreground/75">Current balance</span>
+          <span className="block text-xs text-face-foreground/80">Current balance</span>
           <span
             key={String(showBalance)}
             className="block truncate font-mono text-xl font-semibold tracking-tight tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
@@ -37,7 +37,7 @@ export function BankAccountCard({ account, showBalance, cardCount }: BankAccount
           </span>
         </span>
         {cardCount > 0 && (
-          <span className="flex shrink-0 items-center gap-1 pb-1 text-xs text-face-foreground/75">
+          <span className="flex shrink-0 items-center gap-1 pb-1 text-xs text-face-foreground/80">
             <CreditCard className="size-3.5" aria-hidden />
             {plural(cardCount, "card")}
           </span>

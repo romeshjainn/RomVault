@@ -8,11 +8,11 @@ import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { vaultSessionMessage } from "@/lib/vault/errors";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { BrandMark } from "@/components/layout/brand-mark";
 import { FormMessage } from "@/components/auth/form-message";
 import { PasswordInput } from "@/components/auth/password-input";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LockNotice } from "@/components/lock/lock-notice";
+import { RetryAnnouncement } from "@/components/lock/retry-announcement";
 import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
 
 type LockScreenProps = {
@@ -41,7 +41,7 @@ export function LockScreen({ mismatch = false, claimAutoPrompt, onStart, onUnloc
       await unlockWithBiometric();
     } catch (caught) {
       if (caught instanceof BiometricError) {
-        if (caught.code === "invalidated" || caught.code === "unavailable") setBiometric(false);
+        if (caught.code === "invalidated" || caught.code === "keys_changed" || caught.code === "unavailable") setBiometric(false);
         const message = biometricMessage(caught.code);
         if (message) setError(message);
       } else {
@@ -109,8 +109,7 @@ export function LockScreen({ mismatch = false, claimAutoPrompt, onStart, onUnloc
     <div>
       <section className="rounded-xl border bg-card p-5 shadow-card md:p-6" aria-labelledby="lock-title">
         <form onSubmit={handleSubmit} className="flex flex-col items-center text-center" noValidate>
-          <BrandMark className="size-12 rounded-xl [&>svg]:size-6" />
-          <h1 id="lock-title" className="mt-4 text-xl font-semibold tracking-tight">
+          <h1 id="lock-title" className="text-xl font-semibold tracking-tight">
             Vault is locked
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -168,6 +167,7 @@ export function LockScreen({ mismatch = false, claimAutoPrompt, onStart, onUnloc
               "Unlock"
             )}
           </Button>
+          <RetryAnnouncement seconds={seconds} />
           {biometric && (
             <Button type="button" variant="outline" className="mt-2 h-11 w-full md:h-9" disabled={pending} onClick={() => void tryBiometric()}>
               <Fingerprint aria-hidden />

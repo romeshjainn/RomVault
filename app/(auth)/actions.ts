@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { sanitizeNext } from "@/lib/auth/redirect";
 import type { AuthFormState } from "@/lib/auth/form-state";
 import { LOGIN_VERIFIER_RE, type LoginParams } from "@/lib/auth/login-verifier";
@@ -17,6 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import { issueTicket, matchesGate, TICKET_TTL_MS } from "@/lib/recovery/gate";
 import { getRecoveryPepper, getRecoveryTimeZone, loadRecovery, RECOVERY_TICKET_COOKIE } from "@/lib/recovery/store";
 import { authRateLimit, rememberSignInDevice } from "./_lib/auth-guard.server";
+import { recordSignInRefusal } from "./_lib/sign-in-events";
 import { runSetup, runSignIn, type OwnerLoginDeps, type OwnerLoginResult } from "./_lib/owner-login";
 
 const log = createLogger("auth");
@@ -64,6 +66,19 @@ function deps(): OwnerLoginDeps {
       if (current?.passwordSetAt) return "already_set";
       log.error("password setup failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
       return "unavailable";
+    },
+    onSignInRefused(owner, kind) {
+      const { userId } = owner;
+      if (!userId) return;
+      after(() =>
+        recordSignInRefusal(userId, kind, {
+          async limiter(key, max, windowSeconds) {
+            const { data, error } = await createAdminClient().rpc("check_rate_limit", { p_key: key, p_max: max, p_window_seconds: windowSeconds });
+            return !error && data === true;
+          },
+          record: (id, event) => recordSecurityEvent({ userId: id, kind: event }),
+        }),
+      );
     },
     async openRecovery(owner, secret) {
       const pepper = getRecoveryPepper();

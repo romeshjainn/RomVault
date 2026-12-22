@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryCache, type QueryCache } from "@/lib/query/query-cache";
-import { QueryCacheProvider, useQuery } from "@/lib/query/use-query";
+import { QueryCacheProvider, useQuery, useQueryCache } from "@/lib/query/use-query";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -86,5 +86,26 @@ describe("useQuery", () => {
     await render(<Section />);
     expect(container.textContent).toBe("loaded");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useQueryCache without a provider", () => {
+  it("keeps one cache while mounted and disposes it on unmount", async () => {
+    const caches = new Set<QueryCache>();
+    function Local() {
+      caches.add(useQueryCache());
+      return <Section />;
+    }
+    const last = () => [...caches].at(-1)!;
+    await act(async () => root.render(<Local />));
+    const mounted = last();
+    await act(async () => root.render(<Local />));
+    expect(last()).toBe(mounted);
+    await mounted.fetch("local", async () => "kept", { staleMs: 60_000 });
+    expect(mounted.getSnapshot("local").data).toBe("kept");
+    act(() => root.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(mounted.getSnapshot("local").data).toBeUndefined();
+    root = createRoot(container);
   });
 });

@@ -33,11 +33,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DetailOverlay } from "@/components/common/detail-overlay";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass } from "@/components/common/form-field";
+import { MaskedValue } from "@/components/common/masked-value";
 import { SecretInput } from "@/components/common/secret-input";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
 import { createShareAttachmentFetcher, shareErrorMessage } from "@/components/shared/share-attachments";
@@ -73,6 +75,7 @@ type Generated = {
   allowDownload: boolean;
   maxViews: number | null;
   hasPassword: boolean;
+  password: string;
   fileCount: number;
   recipient: string;
 };
@@ -211,6 +214,22 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
         </div>
       </div>
 
+      {generated.password && (
+        <div className="rounded-xl border bg-card px-3.5 pt-3 pb-2">
+          <p className="text-xs text-muted-foreground">Link password</p>
+          <MaskedValue value={generated.password} label="link password" requireReveal mask={() => "••••••••"} className="-mr-1.5" />
+          <p className="text-xs text-muted-foreground">Copy it now. It isn&apos;t shown again after you close this.</p>
+          <Button
+            variant="outline"
+            className="mt-2 h-11 w-full bg-card md:h-9"
+            onClick={() => copy(`${generated.url}\nPassword: ${generated.password}`, "link and password")}
+          >
+            <Copy aria-hidden />
+            Copy link and password
+          </Button>
+        </div>
+      )}
+
       <div role="note" className="flex gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm">
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         <div className="space-y-1">
@@ -293,6 +312,12 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
     setFileIds((current) => (checked ? [...new Set([...current, id])] : current.filter((item) => item !== id)));
   }
 
+  function changeOpen(next: boolean) {
+    if (busy) return;
+    if (!next) setGenerated((current) => current && { ...current, password: "" });
+    onOpenChange(next);
+  }
+
   function resetForAnother() {
     setGenerated(null);
     setSubmitted(false);
@@ -372,6 +397,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
         allowDownload: created.allowDownload,
         maxViews: created.maxViews,
         hasPassword: Boolean(password),
+        password,
         fileCount,
         recipient: label,
       });
@@ -393,9 +419,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
   return (
     <DetailOverlay
       open={open}
-      onOpenChange={(next) => {
-        if (!busy) onOpenChange(next);
-      }}
+      onOpenChange={changeOpen}
       title={multiple ? `Share ${documents.length} documents` : `Share ${first.title}`}
       description={multiple ? "One encrypted link for the selected documents." : "Create an encrypted link that expires."}
       header={
@@ -414,7 +438,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
             {busy ? progressLabel(progress) : ""}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy} className="h-11 flex-1 bg-card md:h-9">
+            <Button variant="outline" onClick={() => changeOpen(false)} disabled={busy} className="h-11 flex-1 bg-card md:h-9">
               {generated ? "Done" : "Close"}
             </Button>
             {!generated && (
@@ -511,7 +535,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                 value={preset}
                 onValueChange={(value) => value && setPreset(value as ExpiryPresetId)}
                 disabled={busy}
-                className="grid w-full grid-cols-5"
+                className="grid w-full grid-cols-5 max-md:hidden"
               >
                 {EXPIRY_PRESETS.map((item) => (
                   <ToggleGroupItem
@@ -524,6 +548,18 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
+              <Select value={preset} onValueChange={(value) => setPreset(value as ExpiryPresetId)} disabled={busy}>
+                <SelectTrigger aria-label="Link expires after" className="h-11! w-full bg-card md:hidden">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EXPIRY_PRESETS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {preset === "custom" ? (
                 <FormField
                   id={FIELD_IDS.customDate}

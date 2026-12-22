@@ -48,7 +48,7 @@ export function WidgetSettings() {
     >
       <SettingRow
         label="Allow widgets"
-        description="Your phone will keep the names, banks and last 4 digits of your accounts and cards, plus card due dates, readable without unlocking Vault. Turning this off or signing out here deletes them. If you sign this phone out from another device, open Vault on it once to delete them."
+        description="Keeps names, banks, last 4 digits and card due dates on this phone, readable without unlocking."
       >
         <Switch
           aria-label="Allow widgets"
@@ -63,7 +63,7 @@ export function WidgetSettings() {
           description={
             maskByDefault
               ? "Privacy mode is on, so amounts stay hidden."
-              : "Anyone who can see your home screen can read them. Your phone keeps the amounts for the accounts and cards in your widgets readable without unlocking Vault."
+              : "Anyone who sees your home screen can read them."
           }
         >
           <Switch
@@ -74,6 +74,16 @@ export function WidgetSettings() {
           />
         </SettingRow>
       )}
+      <details className="px-4 text-xs/5 text-muted-foreground md:px-5">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-md font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Learn more
+        </summary>
+        <ul className="list-disc space-y-1 pb-3.5 pl-4">
+          <li>Turning widgets off or signing out here deletes what they keep.</li>
+          <li>If you sign this phone out from another device, open Vault on it once to delete it.</li>
+          <li>If you show amounts, the amounts in your widgets are also readable without unlocking.</li>
+        </ul>
+      </details>
     </SettingsGroup>
   );
 }

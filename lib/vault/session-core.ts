@@ -31,7 +31,7 @@ export type LockReason =
   | "disposed"
   | "password_changed"
   | "key_changed";
-export type LockNotice = "password_changed" | "password_changed_elsewhere" | "keys_changed_elsewhere";
+export type LockNotice = "password_changed" | "password_changed_elsewhere" | "keys_changed_elsewhere" | "keys_changed_here";
 export type KeyringCheck = "current" | "changed" | "signed_out" | "unavailable";
 export type BiometricStatus = "unsupported" | "unavailable" | "off" | "on";
 export type ChangePasswordStep = "verifying" | "encrypting" | "saving";
@@ -338,8 +338,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       await syncCache(next);
       return false;
     }
-    if (!state.lockNotice) setState({ lockNotice: noticeFor(change) });
-    void clearBiometric();
+    if (!state.lockNotice || state.lockNotice === "keys_changed_here") setState({ lockNotice: noticeFor(change) });
+    void clearStaleBiometric();
     if (material !== null || state.status === "unlocked") lock("key_changed");
     await replaceCache(next);
     return true;
@@ -409,6 +409,38 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     try {
       await biometric?.clear(userId);
     } catch {}
+  }
+
+  async function clearStaleBiometric() {
+    try {
+      const saved = await biometric?.readKeyring(userId);
+      if (saved && keyring && !keyringChange(saved, keyring)) return;
+    } catch {}
+    await clearBiometric();
+  }
+
+  async function hasBiometric(): Promise<boolean> {
+    if (!biometric || !wantsBiometric()) return false;
+    try {
+      return await biometric.isEnrolled(userId);
+    } catch {
+      return false;
+    }
+  }
+
+  async function renewBiometric(vaultKey: CryptoKey): Promise<boolean> {
+    if (!biometric) return false;
+    let raw: Uint8Array | null = null;
+    try {
+      raw = new Uint8Array(await crypto.subtle.exportKey("raw", vaultKey));
+      await biometric.enroll(userId, raw, requireKeyring());
+      return true;
+    } catch {
+      await clearBiometric();
+      return false;
+    } finally {
+      raw?.fill(0);
+    }
   }
 
   async function restoreBiometricKeyring(token: number): Promise<boolean> {
@@ -481,7 +513,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
   function lock(reason: LockReason = "manual") {
     epoch++;
     if (reason !== "disposed") void forgetDeviceKey();
-    if (reason === "password_changed" || reason === "key_changed" || reason === "signed_out") void clearBiometric();
+    if (reason === "signed_out") void clearBiometric();
+    else if (reason === "password_changed" || reason === "key_changed") void clearStaleBiometric();
     const wasUnlocked = material !== null || state.status === "unlocked";
     material = null;
     if (!wasUnlocked) return;
@@ -607,7 +640,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (!change) return;
     await clearBiometric();
     if (!state.lockNotice) setState({ lockNotice: noticeFor(change) });
-    throw new BiometricError("invalidated");
+    throw new BiometricError("keys_changed");
   }
 
   async function runBiometricUnlock(store: BiometricStore) {
@@ -748,8 +781,10 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       const wrapped = await wrapUnderPassword(vaultKey, next);
       requireUnlocked();
       progress("saving");
+      const renew = await hasBiometric();
       await persist(wrapped);
       logEvent("master_password_changed");
+      if (renew) await renewBiometric(vaultKey);
       setState({ lockNotice: "password_changed" });
       lock("password_changed");
     },
@@ -763,10 +798,16 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       clearAttempts();
       const recovery = await wrapUnderNewRecovery(vaultKey);
       requireUnlocked();
+      const renew = await hasBiometric();
       await persist({ wrappedKeyRecovery: recovery.wrapped });
       await forgetDeviceKey();
       await saveDeviceKey();
       logEvent("recovery_key_regenerated");
+      if (renew) {
+        void renewBiometric(vaultKey).then((kept) => {
+          if (!kept) setState({ lockNotice: "keys_changed_here" });
+        });
+      }
       return { recoveryKey: recovery.display };
     },
 

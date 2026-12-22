@@ -190,7 +190,7 @@ describe("total money overview", () => {
   });
 
   it("needs only a name and an amount, with invested amount optional", async () => {
-    await render(<MoneyOverviewView />);
+    await render(<MoneyOverviewView />, [account("seed", { balance: 1 })]);
     await click(button("Add to PF & investments"));
     expect(document.querySelectorAll("#money-form input")).toHaveLength(3);
     await submit("money-form");
@@ -201,7 +201,7 @@ describe("total money overview", () => {
   });
 
   it("adds a bank account from just a bank and a balance", async () => {
-    await render(<MoneyOverviewView />);
+    await render(<MoneyOverviewView />, [], [creditCard("seed", undefined, { outstanding: 0 })]);
     await click(button("Add to Bank accounts"));
     await choose("money-bank", "SState Bank of India");
     await type("money-amount", "900");
@@ -235,7 +235,7 @@ describe("total money overview", () => {
     expect(cardsSection).toContain("₹600.00 credit balance");
     expect(cardsSection).not.toContain("-₹600");
     expect(total()).toContain("Credit cardsOwed₹300.00");
-    expect(total()).toContain("Extra ₹600.00");
+    expect(total()).toContain("Credit balance ₹600.00");
     expect(total()).toContain("Left after paying your dues₹1,300.00");
   });
 
@@ -250,7 +250,7 @@ describe("total money overview", () => {
     await act(async () => undo());
     expect(vault().bankAccounts[0]).toEqual(account("a1", { balance: 1000, holder: "Asha Rao", accountNumber: "••••••••••5678" }));
     await act(async () => void vault().actions.remove("bankAccounts", "a1"));
-    expect(total()).toContain("₹0");
+    expect(container.textContent).toContain("Add your money");
   });
 
   it("cancels on Escape, ignores a cleared or unchanged amount, and saves nothing", async () => {
@@ -336,7 +336,7 @@ describe("total money overview", () => {
   });
 
   it("reorders categories with the arrows, saves the order and restores the default", async () => {
-    await render(<MoneyOverviewView />);
+    await render(<MoneyOverviewView />, [account("seed", { balance: 1 })]);
     const order = () => [...container.querySelectorAll("#bank, #cards, #debit-cards, #wallets, #investments, #money-owed")].map((el) => el.id);
     expect(order()[0]).toBe("bank");
 
@@ -456,6 +456,24 @@ describe("quick update", () => {
     });
     await act(async () => document.getElementById("quick-a1")!.blur());
     expect(engine.enqueued).toHaveLength(2);
+  });
+
+  it.each([
+    ["spent", 900],
+    ["paid", 200],
+  ])("applies %s once when the app is hidden mid-entry", async (mode, expected) => {
+    await render(<QuickUpdateView />, accounts, cards);
+    const id = mode === "paid" ? "quick-c1" : "quick-a1";
+    await act(async () => document.getElementById(id)!.focus());
+    await click(modeButton(id, mode === "paid" ? "Paid off" : "Spent"));
+    await type(id, mode === "paid" ? "200" : "100");
+    await act(async () => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    });
+    await act(async () => document.getElementById(id)!.blur());
+    expect(mode === "paid" ? vault().creditCards[0].outstanding : vault().bankAccounts[0].balance).toBe(expected);
   });
 
   it("keeps hidden amounts out of the fields until one is focused", async () => {

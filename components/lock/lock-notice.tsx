@@ -19,6 +19,11 @@ const CONTENT: Record<LockNoticeKind, { title: string; description: string; tone
     description: "Your recovery key was replaced. Unlock with your master password to continue.",
     tone: "warning",
   },
+  keys_changed_here: {
+    title: "Biometric unlock is off",
+    description: "You created a new recovery key on this device. Unlock with your master password, then turn biometrics back on in Settings.",
+    tone: "info",
+  },
 };
 
 export function LockNotice({ notice, className }: { notice: LockNoticeKind; className?: string }) {

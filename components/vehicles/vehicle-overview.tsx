@@ -13,7 +13,7 @@ import { RenewalsStrip } from "@/components/vehicles/renewals-strip";
 import { VehicleDocuments } from "@/components/vehicles/vehicle-documents";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
-type VehicleOverviewProps = { vehicle: Vehicle; onEdit?: () => void } & React.ComponentProps<"div">;
+type VehicleOverviewProps = { vehicle: Vehicle; onEdit?: (key: Renewal["key"]) => void } & React.ComponentProps<"div">;
 
 const saved = (rows: DetailRow[]) => rows.filter((row) => row.value);
 
@@ -26,7 +26,7 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
   const vault = useVault();
   const licence = getLicence(vault);
   const { registration, ownership, insurance, puc, service } = vehicle;
-  const renewals = getRenewals(vehicle);
+  const renewals = getRenewals(vehicle, vault.documents);
   const find = (key: Renewal["key"]) => renewals.find((renewal) => renewal.key === key);
   const vehicleClass = registration.vehicleClass;
   const cover = licenceCover(licence && { classes: licence.values.classes, expired: getExpiryStatus(licence.expiresOn)?.tone === "expired" }, vehicleClass);

@@ -50,8 +50,8 @@ export const CREDIT_LIMIT_MAX = 100_000_000;
 
 export type UtilizationTone = "low" | "medium" | "high";
 
-export const utilizationToneClass: Record<UtilizationTone, string | undefined> = {
-  low: undefined,
+export const utilizationToneClass: Record<UtilizationTone, string> = {
+  low: "text-foreground",
   medium: "text-warning",
   high: "text-destructive",
 };

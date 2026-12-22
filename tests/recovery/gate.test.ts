@@ -3,6 +3,7 @@ import { deriveLoginVerifier } from "@/lib/auth/login-verifier";
 import {
   afterFailure,
   gateCandidates,
+  gateVerifierFor,
   isBirthdate,
   issueTicket,
   lockStatus,
@@ -52,6 +53,14 @@ describe("doorway", () => {
     expect(await matchesGate({ ...base, secret: await at("150319981436") })).toBe(true);
     expect(await matchesGate({ ...base, secret: await at("150319981440") })).toBe(false);
     expect(await matchesGate({ ...base, secret: await at("150319991435") })).toBe(false);
+  });
+
+  it("derives each code once per set of KDF parameters", async () => {
+    const kdf = minimumKdfParams();
+    const first = gateVerifierFor("150319981435", kdf);
+    expect(gateVerifierFor("150319981435", { ...kdf })).toBe(first);
+    const other = gateVerifierFor("150319981435", { ...kdf, salt: "BBBBBBBBBBBBBBBBBBBBBB" });
+    expect(await other).not.toBe(await first);
   });
 
   it("compares raw codes for accounts without a derived login", async () => {

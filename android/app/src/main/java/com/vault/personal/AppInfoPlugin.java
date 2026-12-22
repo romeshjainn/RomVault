@@ -1,5 +1,6 @@
 package com.vault.personal;
 
+import android.net.Uri;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -8,6 +9,15 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "AppInfo")
 public class AppInfoPlugin extends Plugin {
+
+    private static final String RETRY_PATH = "/vault-retry";
+
+    @Override
+    public Boolean shouldOverrideLoad(Uri url) {
+        if (!RETRY_PATH.equals(url.getPath()) || !getBridge().getHost().equals(url.getHost())) return null;
+        getBridge().reload();
+        return true;
+    }
 
     @PluginMethod
     public void getInfo(PluginCall call) {

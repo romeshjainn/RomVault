@@ -2,16 +2,15 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
+import { usePrivacyMask } from "@/components/common/use-privacy-mask";
 
 export function PrivacyToggle() {
-  const { preferences, actions } = useVault();
-  const masked = preferences.maskByDefault;
+  const [masked, toggleMask] = usePrivacyMask();
 
   const toggle = () => {
-    actions.setPreference("maskByDefault", !masked);
-    toast(masked ? "Sensitive values shown" : "Sensitive values hidden");
+    toggleMask();
+    toast(masked ? "Sensitive values shown until Vault locks" : "Sensitive values hidden");
   };
 
   return (

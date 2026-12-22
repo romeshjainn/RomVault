@@ -66,7 +66,7 @@ gh secret set ANDROID_KEY_PASSWORD --env android-release
 
 ### The fingerprint
 
-The fingerprint is public. The committed `public/downloads/rom-vault.apk` (1.0.4) is signed with:
+The fingerprint is public. The committed `public/downloads/rom-vault.apk` (1.0.5) is signed with:
 
 ```
 acc8c4227050790397055ed13c4dcbbf728f755bd0bc959daba2c47de17e8c12
@@ -148,7 +148,7 @@ The free alternative is to work on a branch, open a pull request, and merge only
 
 ## The APK in `public/downloads`
 
-Keep `public/downloads/rom-vault.apk` and `lib/android-release.json` for now. The download buttons in Settings use that address, and for version 1.0.4 and older it's the only way to get a new APK from inside the app. GitHub Actions doesn't update these two files, so that button keeps offering 1.0.4 until you do.
+Keep `public/downloads/rom-vault.apk` and `lib/android-release.json` for now. The download buttons in Settings use that address, and for version 1.0.4 and older it's the only way to get a new APK from inside the app. GitHub Actions doesn't update these two files, so that button keeps offering 1.0.5 until you do.
 
 After the first GitHub release works, the better option is to redirect `/downloads/rom-vault.apk` to `https://github.com/romeshjainn/Rom-Vault/releases/latest/download/rom-vault.apk`. The old address then always gives the newest version and the file can leave the repository. The version shown in Settings needs the same change.
 
@@ -171,4 +171,17 @@ After the first GitHub release works, the better option is to redirect `/downloa
 
 - Keep the signing key safe. An APK signed with another key is refused by the app and by Android.
 - Pull requests never get the signing secrets. The job that signs runs no npm or Gradle code.
-- Keep `minNativeApi` in `ota.config.json` as it is unless the web app can't work without the new native features. This build reports native API 3.
+- Keep `minNativeApi` in `ota.config.json` as it is unless the web app can't work without the new native features. The source reports native API 4. See "Native API levels" in `OTA.md`.
+
+## Changing the domain or the repository
+
+The web address and the GitHub repository are written in several places. Change them together, then publish a new APK:
+
+| Value | Where |
+|---|---|
+| Web address | `VAULT_APP_URL` or the default in `capacitor.config.ts` |
+| Web address | `.github/workflows/ota.yml` |
+| Repository | `LATEST` in `android/app/src/main/java/com/vault/personal/AppReleaseSource.java` |
+| Repository path | `android/app/src/main/java/com/vault/personal/AppUpdateRules.java` |
+
+Phones keep the address and repository of the APK they have. Keep the old ones working until every phone has the new APK. A new web address is also a new origin: the phone needs a fresh sign-in and a new offline copy, so sync all changes first.

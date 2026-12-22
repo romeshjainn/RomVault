@@ -2,7 +2,7 @@ import { fromBase64Url, toBase64Url } from "@/lib/crypto/encoding";
 import { isNativeAndroid } from "@/lib/sms/native";
 import { parseKeyringRecord, type KeyringRecord } from "./keyring";
 
-export type BiometricErrorCode = "cancelled" | "lockout" | "unavailable" | "invalidated" | "not_enrolled" | "failed";
+export type BiometricErrorCode = "cancelled" | "lockout" | "unavailable" | "invalidated" | "keys_changed" | "not_enrolled" | "failed";
 
 export class BiometricError extends Error {
   readonly code: BiometricErrorCode;
@@ -22,6 +22,8 @@ export function biometricMessage(code: BiometricErrorCode): string {
       return "Biometric unlock isn't available on this device.";
     case "invalidated":
       return "Your fingerprints changed. Enter your master password to turn biometric unlock back on.";
+    case "keys_changed":
+      return "Your vault keys changed, so biometric unlock was turned off. Enter your master password, then turn it back on in Settings.";
     case "not_enrolled":
       return "Biometric unlock isn't set up.";
     case "cancelled":

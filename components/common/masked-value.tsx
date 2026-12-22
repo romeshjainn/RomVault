@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 import { maskNumber } from "@/lib/format";
 import { useAutoHide } from "@/lib/use-auto-hide";
 import { useCopy } from "@/lib/use-copy";
-import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
+import { usePrivacyMask } from "@/components/common/use-privacy-mask";
 
 const valueVariants = cva("min-w-0 flex-1 truncate font-mono tabular-nums tracking-wide text-foreground", {
   variants: {
@@ -32,11 +32,11 @@ type MaskedValueProps = {
   React.ComponentProps<"div">;
 
 export function MaskedValue({ value, label, sensitive = true, requireReveal = false, mask = maskNumber, reveal, size, className, ...props }: MaskedValueProps) {
-  const { preferences } = useVault();
+  const [privacy] = usePrivacyMask();
   const [revealed, setRevealed] = useState(false);
   const [plain, setPlain] = useState<string | null>(null);
   const { copied, copy } = useCopy();
-  const hideable = sensitive && (requireReveal || preferences.maskByDefault);
+  const hideable = sensitive && (requireReveal || privacy);
   const masked = hideable && !revealed;
   const hide = () => {
     setRevealed(false);

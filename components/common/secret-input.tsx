@@ -10,7 +10,7 @@ import { inputClass } from "@/components/common/form-field";
 
 type SecretInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "value"> & {
   id: string;
-  value: string;
+  value?: React.ComponentProps<typeof Input>["value"];
   label: string;
   copyable?: boolean;
   mono?: boolean;
@@ -43,11 +43,12 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
           disabled={disabled}
           aria-pressed={shown}
           aria-controls={id}
+          onMouseDown={(event) => event.preventDefault()}
           aria-label={shown ? `Hide ${name}` : `Show ${name}`}
           onClick={() => setShown((current) => !current)}
-          className="size-11 text-muted-foreground hover:text-foreground md:size-8"
+          className="size-11 text-muted-foreground hover:text-foreground active:not-aria-[haspopup]:translate-y-0 md:size-8"
         >
-          {shown ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+          {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         </Button>
         {canCopy && (
           <Button
@@ -56,7 +57,7 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
             size="icon"
             disabled={disabled}
             aria-label={`Copy ${name}`}
-            onClick={() => copy(value, label)}
+            onClick={() => copy(String(value), label)}
             className={cn("size-11 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
           >
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}

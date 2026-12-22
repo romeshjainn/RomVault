@@ -13,6 +13,7 @@ import { estimateStorage } from "@/lib/sync/storage";
 import { createIdbKeyringCache } from "@/lib/vault/keyring-cache";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { fetchAttachmentRows } from "@/components/settings/backup-service";
+import { useMeteredConnection } from "@/components/offline/metered-connection";
 import { useSyncEngine, useSyncStatus } from "@/components/settings/use-sync-engine";
 import { useVault } from "@/lib/vault-store";
 import { attachmentIdsOf } from "@/lib/vault-store-core";
@@ -24,6 +25,7 @@ export function OfflineCopySync() {
   const engine = useSyncEngine();
   const status = useSyncStatus();
   const online = useOnlineStatus();
+  const metered = useMeteredConnection();
   const enabled = useSyncExternalStore(subscribeOfflineEnabled, getOfflineEnabled, () => false);
   const ready = enabled && status?.offlineReady === true;
   const lastSyncAt = status?.lastSyncAt;
@@ -94,6 +96,7 @@ export function OfflineCopySync() {
       const cachedIds = await engine.cachedAttachmentIds();
       const missing = files.filter((file) => !cachedIds.has(file.id));
       if (!missing.length) return true;
+      if (metered) return false;
       const summary = summarizeOfflineFiles(files, cachedIds);
       if (!checkSpace(summary.totalBytes - summary.cachedBytes, await estimateStorage()).ok) return false;
       const result = await downloadOfflineFiles({
@@ -117,7 +120,7 @@ export function OfflineCopySync() {
       .finally(() => {
         running.current = false;
       });
-  }, [ready, syncedNow, online, engine, userId, lastSyncAt]);
+  }, [ready, syncedNow, online, metered, engine, userId, lastSyncAt]);
 
   return null;
 }

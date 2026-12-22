@@ -30,6 +30,19 @@ function diff(reminders: Reminder[], pending: PendingNotification[] = [], at = n
 
 const pendingFor = (reminders: Reminder[], at = now): PendingNotification[] => diff(reminders, [], at).schedule.map(({ id, extra }) => ({ id, extra }));
 
+describe("search", () => {
+  it("finds recharges by provider or number and bills by amount", () => {
+    const recharge = reminder("r", { recharge: { provider: "Jio", number: "98765 43210", validUntil: "2026-12-05" } });
+    expect(matchesReminder(recharge, "jio")).toBe(true);
+    expect(matchesReminder(recharge, "9876543")).toBe(true);
+    expect(matchesReminder(recharge, "11111")).toBe(false);
+    const bill = reminder("b", { bill: { amount: 1499.5 } });
+    expect(matchesReminder(bill, "₹1,499")).toBe(true);
+    expect(matchesReminder(bill, "1499.5")).toBe(true);
+    expect(matchesReminder(bill, "2499")).toBe(false);
+  });
+});
+
 describe("status", () => {
   it("separates overdue, today, upcoming and completed", () => {
     expect(reminderStatus(reminder("a", { date: "2026-11-30" }), now)).toBe("overdue");

@@ -81,7 +81,7 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
     >
       <div className="space-y-6">
         <dl className="divide-y rounded-xl border bg-card px-4">
-          <CopyField label={sentenceCase(kind.noun)} value={contact.value} mono />
+          <CopyField label={sentenceCase(kind.noun)} value={contact.value} mono={contact.kind === "phone"} />
           <div className="flex min-h-12 flex-col justify-center py-2">
             <dt className="text-xs text-muted-foreground">Status</dt>
             <dd className="mt-0.5 text-sm font-medium">{status}</dd>

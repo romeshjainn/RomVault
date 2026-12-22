@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionHeading } from "@/components/common/section-heading";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NotebookPen, Plus, SearchX } from "lucide-react";
@@ -80,10 +81,19 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   const counts = useMemo(() => viewCounts(notes), [notes]);
 
   const filtersActive = Boolean(query.trim()) || type !== "all" || tag !== null || category !== null;
-  const results = useMemo(
-    () => sortNotes(filterNotes(notes, { query, view, type, tag, category }), sort, { pinnedFirst: view !== "archived" }),
-    [notes, query, view, type, tag, category, sort]
-  );
+  const orderKey = JSON.stringify([query, view, type, tag, category, sort, notes.length]);
+  const [held, setHeld] = useState<{ key: string; times: Record<string, string> }>({ key: orderKey, times: {} });
+  if (held.key !== orderKey) setHeld({ key: orderKey, times: {} });
+  const results = useMemo(() => {
+    const matching = filterNotes(notes, { query, view, type, tag, category });
+    const live = new Map(matching.map((note) => [note.id, note]));
+    const ordered = sortNotes(
+      matching.map((note) => ({ ...note, updatedAt: held.times[note.id] ?? note.updatedAt })),
+      sort,
+      { pinnedFirst: view !== "archived" }
+    );
+    return ordered.map((note) => live.get(note.id) ?? note);
+  }, [notes, query, view, type, tag, category, sort, held]);
   const detail = notes.find((note) => note.id === selected.id) ?? null;
   const editing = form.editingId ? notes.find((note) => note.id === form.editingId) : undefined;
 
@@ -132,6 +142,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   function toggleChecklist(id: string, itemId: string) {
     const note = findNote(id);
     if (!note) return;
+    setHeld((current) => ({ ...current, times: { [id]: note.updatedAt, ...current.times } }));
     actions.save("notes", toggleChecklistItem(note, itemId, nowIso()));
   }
 
@@ -142,7 +153,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
     setSelected((current) => ({ ...current, open: false }));
   }
 
-  function capture(value: string, isUrl: boolean) {
+  function capture(value: string, isUrl: boolean, skipped: string[]) {
     const url = isUrl ? normalizeUrl(value) : undefined;
     const firstLine = value.split("\n", 1)[0].trim();
     const chars = [...firstLine];
@@ -155,10 +166,10 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
       title: url ? domainOf(url) : long ? `${chars.slice(0, 57).join("")}…` : firstLine,
       ...(!url && hasMore ? { content: value } : {}),
       ...(url ? { url } : {}),
-      ...(category ? { category } : {}),
-      ...(view === "favorites" ? { favorite: true } : {}),
-      tags: tag ? [tag] : [],
-      pinned: view === "pinned",
+      ...(category && !skipped.includes(`category:${category}`) ? { category } : {}),
+      ...(view === "favorites" && !skipped.includes(`view:${view}`) ? { favorite: true } : {}),
+      tags: tag && !skipped.includes(`tag:${tag}`) ? [tag] : [],
+      pinned: view === "pinned" && !skipped.includes(`view:${view}`),
       createdAt: now,
       updatedAt: now,
     };
@@ -175,6 +186,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   }
 
   function handleUpdate(note: NoteItem) {
+    setHeld((current) => ({ ...current, times: Object.fromEntries(Object.entries(current.times).filter(([id]) => id !== note.id)) }));
     actions.save("notes", note);
   }
 
@@ -191,6 +203,11 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
     setCategory(null);
   }
 
+  const inherited = [
+    ...(tag ? [{ id: `tag:${tag}`, label: `#${tag}` }] : []),
+    ...(category ? [{ id: `category:${category}`, label: category }] : []),
+    ...(view === "pinned" || view === "favorites" ? [{ id: `view:${view}`, label: view === "pinned" ? "Pinned" : "Favorite" }] : []),
+  ];
   const isEmpty = notes.length === 0;
   const trimmed = query.trim();
   const noResultsSubject = trimmed ? `“${trimmed}”` : "these filters";
@@ -206,7 +223,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
         <NotesTabs />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold tracking-tight md:text-lg">Notes & links</h2>
+            <SectionHeading>Notes & links</SectionHeading>
             <p className="mt-0.5 text-sm text-muted-foreground">{summary}</p>
           </div>
           {!isEmpty && (
@@ -217,7 +234,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
           )}
         </div>
 
-        <QuickCapture onCapture={capture} />
+        <QuickCapture inherited={inherited} onCapture={capture} />
 
         {!isEmpty && (
           <NotesToolbar

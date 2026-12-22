@@ -50,7 +50,7 @@ vi.mock("@/lib/vault-store", async () => {
   return {
     useVault: () => {
       const state = useSyncExternalStore(vault.subscribe, vault.get, vault.get);
-      return { ...state, actions: vault.actions };
+      return { ...state, preferences: { maskByDefault: true }, actions: vault.actions };
     },
   };
 });
@@ -236,6 +236,11 @@ describe("ShareDocumentSheet", () => {
     expect(document.body.querySelector('[role="note"]')?.textContent).toMatch(/includes the key[\s\S]*password in a separate message/);
     expect(body()).toContain("5 views");
     expect(document.getElementById("share-password")).toBeNull();
+    expect(body()).not.toContain("correct horse battery");
+    click(document.body.querySelector('[aria-label="Show link password"]')!);
+    expect(body()).toContain("correct horse battery");
+    expect(document.body.querySelector('[aria-label="Copy link password"]')).toBeTruthy();
+    expect(JSON.stringify(vault.get())).not.toContain("correct horse battery");
     expect(mocks.toast.success).toHaveBeenCalledWith("Share link created");
 
     click(buttonByText("Create another link"));
@@ -325,13 +330,13 @@ describe("SharedView", () => {
     await renderView();
 
     expect(body()).toContain("1 active link");
-    expect(body()).toContain("7 views");
+    expect(container.querySelector("li")?.textContent).toContain("7 views");
+    expect(container.querySelector("li")?.textContent).toContain("Expires in 3");
 
     click(document.body.querySelector('[aria-label="View share: Test Aadhaar"]')!);
     expect(body()).toContain("vault.example/s/TOKEN123");
     expect(body()).not.toContain("FRAGMENTKEY");
     click(buttonByText("AccessDownload button off"));
-    click(buttonByText("Activity2 events"));
     expect(body()).toContain("Firefox on Linux");
     expect(body()).toContain("Not set");
 

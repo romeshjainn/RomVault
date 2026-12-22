@@ -8,17 +8,14 @@ export function useRetryCountdown(retryAt: number | null): number {
 
   useEffect(() => {
     if (retryAt === null) return;
-    const tick = () => {
+    let timer = window.setTimeout(tick, 0);
+    function tick() {
       const current = Date.now();
       setNow(current);
-      if (current >= retryAt) window.clearInterval(id);
-    };
-    const id = window.setInterval(tick, 250);
-    const first = window.setTimeout(tick, 0);
-    return () => {
-      window.clearInterval(id);
-      window.clearTimeout(first);
-    };
+      const left = (retryAt as number) - current;
+      if (left > 0) timer = window.setTimeout(tick, left % 1_000 || 1_000);
+    }
+    return () => window.clearTimeout(timer);
   }, [retryAt]);
 
   if (retryAt === null) return 0;

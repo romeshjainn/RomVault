@@ -13,16 +13,7 @@ import { loadSchemaStatuses, pendingSchema, pushInstructions, type SchemaStatus 
 import { blockedReason, migrationStatus, runDataMigration, type DataMigration } from "@/lib/migrations/runner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { SettingsGroup } from "@/components/settings/settings-group";
 
 const SCHEMA_LABEL: Record<SchemaStatus, string> = { applied: "Applied", pending: "Pending", unknown: "Unknown" };
@@ -36,7 +27,7 @@ function readStatuses(online: boolean) {
   return loadSchemaStatuses(SCHEMA_MIGRATIONS, () => createClient().rpc("vault_migration_status" as never) as unknown as PromiseLike<{ data: unknown; error: unknown }>, online);
 }
 
-export function MigrationsSection() {
+export function MigrationsSection({ onPendingChange }: { onPendingChange?: (count: number) => void }) {
   const vault = useVault();
   const online = useOnlineStatus();
   const history = vault.preferences.migrationsApplied ?? [];
@@ -86,7 +77,12 @@ export function MigrationsSection() {
     (item) => item.status !== "none" && item.status !== "applied"
   );
   const pendingSchemaItems = pendingSchema(SCHEMA_MIGRATIONS, statuses);
-  const nothingPending = dataItems.length === 0 && pendingSchemaItems.length === 0;
+  const pendingCount = dataItems.length + pendingSchemaItems.length;
+  const nothingPending = pendingCount === 0;
+
+  useEffect(() => {
+    onPendingChange?.(pendingCount);
+  }, [pendingCount, onPendingChange]);
 
   return (
     <div className="space-y-6">
@@ -108,7 +104,7 @@ export function MigrationsSection() {
                   {message && <p role="status" className="mt-1 text-xs/5 text-destructive">{message}</p>}
                 </div>
                 <Button className="h-11 px-4 md:h-10" disabled={status === "applying" || blocked !== null} onClick={() => setConfirm(migration)}>
-                  {status === "applying" ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                  {status === "applying" ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : null}
                   {status === "failed" ? "Retry" : "Apply"}
                 </Button>
               </div>
@@ -123,7 +119,7 @@ export function MigrationsSection() {
             {pendingSchemaItems.length > 0 ? `${pendingSchemaItems.length} pending` : !online ? "Offline: status unknown" : Object.values(statuses).includes("unknown") ? "Status unknown" : "Nothing pending"}
           </p>
           <Button variant="outline" className="h-11 px-4 md:h-10" disabled={checking} onClick={() => void check()}>
-            <RefreshCw className={checking ? "animate-spin" : undefined} aria-hidden />
+            <RefreshCw className={checking ? "motion-safe:animate-spin" : undefined} aria-hidden />
             Check again
           </Button>
         </div>
@@ -155,26 +151,19 @@ export function MigrationsSection() {
         })}
       </SettingsGroup>
 
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm?.description} It is safe to retry if anything goes wrong.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const target = confirm;
-                setConfirm(null);
-                if (target) apply(target);
-              }}
-            >
-              Apply
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        open={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title={confirm?.title ?? ""}
+        description={`${confirm?.description ?? ""} It is safe to retry if anything goes wrong.`}
+        confirmLabel="Apply"
+        tone="default"
+        onConfirm={() => {
+          const target = confirm;
+          setConfirm(null);
+          if (target) apply(target);
+        }}
+      />
     </div>
   );
 }

@@ -9,6 +9,7 @@ type CardNetworkFieldProps = {
   idPrefix: string;
   network?: CardNetwork;
   detected: boolean;
+  optional?: boolean;
   networkError?: string;
   hint?: string;
   onChange: (network: CardNetwork) => void;
@@ -18,7 +19,7 @@ export function cardNetworkId(idPrefix: string) {
   return `${idPrefix}-network`;
 }
 
-export function CardNetworkField({ idPrefix, network, detected, networkError, hint, onChange }: CardNetworkFieldProps) {
+export function CardNetworkField({ idPrefix, network, detected, optional, networkError, hint, onChange }: CardNetworkFieldProps) {
   const networks = Object.keys(networkLabels) as CardNetwork[];
 
   return (
@@ -26,6 +27,7 @@ export function CardNetworkField({ idPrefix, network, detected, networkError, hi
       <div role="group" aria-labelledby={`${idPrefix}-network-label`} className="space-y-1.5 sm:col-span-2">
         <span id={`${idPrefix}-network-label`} className="text-xs font-medium text-muted-foreground">
           Network
+          {optional && <span className="font-normal"> · optional</span>}
         </span>
         <ToggleGroup
           id={cardNetworkId(idPrefix)}
@@ -44,7 +46,7 @@ export function CardNetworkField({ idPrefix, network, detected, networkError, hi
           ))}
         </ToggleGroup>
         {networkError ? (
-          <p id={`${idPrefix}-network-message`} className="text-xs text-destructive">
+          <p id={`${idPrefix}-network-message`} role="alert" className="text-xs text-destructive">
             {networkError}
           </p>
         ) : (

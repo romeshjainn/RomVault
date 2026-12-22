@@ -132,10 +132,10 @@ export function ProfileFieldRow({
           )
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" className="h-10 px-3.5 md:h-8" onClick={finishEditing}>
+          <Button type="button" variant="ghost" className="h-11 px-3.5 md:h-8" onClick={finishEditing}>
             Cancel
           </Button>
-          <Button type="submit" className="h-10 px-3.5 md:h-8">
+          <Button type="submit" className="h-11 px-3.5 md:h-8">
             Save changes
           </Button>
         </div>
@@ -160,7 +160,7 @@ export function ProfileFieldRow({
         size="icon"
         aria-label={`${value ? "Edit" : "Add"} ${label.toLowerCase()}`}
         onClick={startEditing}
-        className="-mr-2 size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8"
+        className="-mr-2 size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8"
       >
         <Pencil aria-hidden />
       </Button>

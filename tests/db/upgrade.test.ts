@@ -19,7 +19,7 @@ const CATALOG: Record<string, string> = {
   rls: "select oid::regclass::text as name, relrowsecurity, relforcerowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1",
   indexes: "select indexname, indexdef from pg_indexes where schemaname = 'public' order by 1",
   constraints:
-    "select conrelid::regclass::text as tbl, conname, convalidated, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace and conname <> 'vault_items_collection_check' order by 1, 2",
+    "select conrelid::regclass::text as tbl, conname, convalidated, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace and conname not in ('vault_items_collection_check', 'security_events_kind_check') order by 1, 2",
 };
 
 const ROWS: Record<string, string> = {
@@ -68,7 +68,7 @@ describe("upgrading the deployed database", () => {
   });
 
   it("keeps every row, policy, grant, trigger and index, and only adds the new collection and function", async () => {
-    expect(pending).toEqual(["20261214000100_debts_collection.sql", "20261214000200_migration_status.sql"]);
+    expect(pending).toEqual(["20261214000100_debts_collection.sql", "20261214000200_migration_status.sql", "20261222000100_sign_in_failure_events.sql"]);
     await expect(upsert(db, userId, "debt-1", "debts")).rejects.toMatchObject({ code: "23514" });
     await expect(db.asUser(userId, (tx) => tx.query(STATUS_SQL))).rejects.toThrow(/does not exist/);
 
@@ -97,7 +97,7 @@ describe("upgrading the deployed database", () => {
   });
 
   it("ends in the same schema as a fresh install", async () => {
-    const all = { ...CATALOG, constraints: CATALOG.constraints.replace("and conname <> 'vault_items_collection_check'", ""), functions: CATALOG.functions.replace("and p.proname <> 'vault_migration_status'", "") };
+    const all = { ...CATALOG, constraints: CATALOG.constraints.replace("and conname not in ('vault_items_collection_check', 'security_events_kind_check')", ""), functions: CATALOG.functions.replace("and p.proname <> 'vault_migration_status'", "") };
     expect(await snapshot(db, all)).toEqual(await snapshot(fresh, all));
   });
 

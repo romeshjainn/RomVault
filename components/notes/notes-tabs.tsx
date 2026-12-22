@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { Count } from "@/components/common/count";
 import { dueReminders, IMPORTANT_DATES_HREF } from "@/lib/important-dates";
 import { plural } from "@/lib/format";
 import { useVault } from "@/lib/vault-store";
@@ -33,10 +34,10 @@ export function NotesTabs() {
           >
             {tab.label}
             {tab.count > 0 && (
-              <span className="rounded-full bg-warning/12 px-1.5 font-mono text-xs leading-5 text-warning tabular-nums">
+              <Count variant="pill" tone="warning">
                 <span aria-hidden>{tab.count}</span>
                 <span className="sr-only">{plural(tab.count, "reminder")} due</span>
-              </span>
+              </Count>
             )}
           </Link>
         );

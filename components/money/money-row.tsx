@@ -40,6 +40,7 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
           show
           spend={source.type === "card" ? "add" : "subtract"}
           saveLabel={`Save ${entry.title}`}
+          updatedOn={entry.updatedOn}
           autoFocus
           onCommit={(amount, edit) => updateBalance(entry, amount, edit)}
           onClose={() => setEditing(false)}

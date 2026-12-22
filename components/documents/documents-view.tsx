@@ -6,7 +6,7 @@ import { FileText, SearchX, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { ShareRequestError } from "@/lib/sharing/client";
-import type { DocumentFile, Share, VaultDocument } from "@/lib/types";
+import type { Share, VaultDocument } from "@/lib/types";
 import {
   allDocumentTags,
   documentExpiryStatus,
@@ -25,9 +25,8 @@ import {
 import { formatDateTime, nowIso, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
-import { hasLink } from "@/lib/relations";
-import { byId, isShareLive } from "@/lib/selectors";
-import { vehiclePapers } from "@/lib/vehicles";
+import { byId, getExpiringItems, isShareLive, type ExpiringItem } from "@/lib/selectors";
+import { vehiclePapers, type VehiclePaper } from "@/lib/vehicles";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
@@ -38,10 +37,9 @@ import { DocumentDetailSheet } from "@/components/documents/document-detail-shee
 import type { DocumentAction } from "@/components/documents/document-actions-menu";
 import { DocumentCategories } from "@/components/documents/document-categories";
 import { DocumentList, type DocumentListLayout } from "@/components/documents/document-list";
-import { getExpiringItems } from "@/lib/selectors";
 import { RecentDocuments } from "@/components/documents/recent-documents";
 import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
-import { storedFileRef } from "@/components/files/attachment-ref";
+import { useSaveDocument } from "@/components/documents/use-save-document";
 import { useDownloadFiles } from "@/components/files/use-download-files";
 import { useAttachFiles } from "@/components/files/use-attach-files";
 import { fileErrorMessage } from "@/components/files/file-errors";
@@ -56,7 +54,7 @@ type DocumentsViewProps = {
   startAdding?: boolean;
 };
 
-type Panel = "detail" | "edit" | "add" | "delete" | "share" | "revoke" | "bulk-delete" | null;
+type Panel = "detail" | "edit" | "add" | "share" | "revoke" | null;
 
 type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; revoke?: Share; fileIds?: string[] };
 
@@ -92,6 +90,20 @@ const emptyFilterCopy: Partial<Record<DocumentFilter, { title: string; descripti
   incomplete: { title: "Everything is complete", description: "All documents have their number, expiry date, details and files." },
 };
 
+const PAPER_ALERT_SUFFIX: Partial<Record<VehiclePaper["paper"]["kind"], string>> = { insurance: "ins", puc: "puc", rc: "rc" };
+
+function hasAlert({ paper, vehicleId }: VehiclePaper, alerts: ExpiringItem[]) {
+  return alerts.some(
+    (item) =>
+      item.id === `${vehicleId}-doc-${paper.id}` ||
+      (item.id === `${vehicleId}-${PAPER_ALERT_SUFFIX[paper.kind]}` && (!paper.expiresOn || paper.expiresOn === item.date))
+  );
+}
+
+function revokedNote(links: number) {
+  return links > 0 ? `${plural(links, "active share link")} revoked with it` : undefined;
+}
+
 function panelFor(initialId: string | undefined, startAdding: boolean | undefined): Panel {
   if (startAdding) return "add";
   return initialId ? "detail" : null;
@@ -103,6 +115,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const router = useRouter();
   const downloadFiles = useDownloadFiles();
   const attach = useAttachFiles();
+  const saveDocument = useSaveDocument();
   const documentsRef = useRef(documents);
   const [scanner, setScanner] = useState<{ open: boolean; documentId?: string }>({ open: false });
   const [pdfSheet, setPdfSheet] = useState<{ open: boolean; documentId?: string; key: number }>({ open: false, key: 0 });
@@ -112,12 +125,10 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const [sort, setSort] = useState<DocumentSort>("urgency");
   const [tagFilter, setTagFilter] = useState(ALL_TAGS);
   const [selecting, setSelecting] = useState(false);
-  const deleteFromMenu = useRef(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>(panelFor(initialId, startAdding));
   const [subjectId, setSubjectId] = useState<string | null>(initialId ?? null);
   const [form, setForm] = useState<{ mode: "add" | "edit"; key: number; template?: DocumentTemplate }>({ mode: "add", key: 0 });
-  const deleted = useRef(false);
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
 
@@ -153,12 +164,16 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const liveShares = shares.filter(isShareLive);
   const liveCount = (id: string) => liveShares.filter((item) => item.documentIds.includes(id)).length;
 
+  const allVehicleAlerts = useMemo(() => getExpiringItems(vault).filter((item) => item.href.startsWith("/vehicle")), [vault]);
+
   const counts = useMemo(() => {
     const result = { all: documents.length } as Record<DocumentFilter, number>;
     for (const key of ["favorites", "expired", "attention", "incomplete"] as const) result[key] = documents.filter((doc) => matchesFilter(doc, key)).length;
+    result.expired += allVehicleAlerts.filter((item) => item.status.tone === "expired").length;
+    result.attention += allVehicleAlerts.filter((item) => item.status.tone !== "expired").length;
     for (const type of documentTypes) result[type.id] = documents.filter((doc) => doc.type === type.id).length;
     return result;
-  }, [documents]);
+  }, [documents, allVehicleAlerts]);
 
   const tags = useMemo(() => allDocumentTags(documents), [documents]);
   const activeTag = tagFilter !== ALL_TAGS && tags.includes(tagFilter) ? tagFilter : ALL_TAGS;
@@ -173,12 +188,21 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
 
   const layout: DocumentListLayout = selecting || filtered ? "plain" : sort === "urgency" ? "grouped" : "flat";
-  const vehicleAlerts = useMemo(
-    () => (layout === "grouped" ? getExpiringItems(vault).filter((item) => item.href.startsWith("/vehicle")) : []),
-    [layout, vault]
-  );
+  const urgencyFilter = !selecting && activeTag === ALL_TAGS && (filter === "expired" || filter === "attention");
+  const needle = query.trim().toLowerCase();
+  const vehicleAlerts =
+    layout === "grouped"
+      ? allVehicleAlerts
+      : urgencyFilter
+        ? allVehicleAlerts.filter(
+            (item) => (item.status.tone === "expired") === (filter === "expired") && `${item.title} ${item.subtitle}`.toLowerCase().includes(needle)
+          )
+        : [];
+  const nothingListed = visible.length === 0 && (vehicleAlerts.length === 0 || layout === "grouped");
 
-  const papers = filter === "all" && activeTag === ALL_TAGS && !selecting ? vehiclePapers(vehicles, query) : [];
+  const papers = filter === "all" && activeTag === ALL_TAGS && !selecting
+    ? vehiclePapers(vehicles, query).filter((paper) => documents.length === 0 || !hasAlert(paper, vehicleAlerts))
+    : [];
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
 
@@ -255,18 +279,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     openAdd(last && templateFrom(last));
   }
 
-  function syncLinks(id: string, linkedIds: string[]) {
-    const self = { collection: "documents" as const, id };
-    for (const doc of documents) {
-      if (doc.id === id || linkedIds.includes(doc.id)) continue;
-      if (hasLink(doc.links, self) || hasLink(byId(documents, id)?.links, { collection: "documents", id: doc.id })) {
-        actions.unlink(self, { collection: "documents", id: doc.id });
-      }
-    }
-    const refs = linkedIds.map((docId) => ({ collection: "documents" as const, id: docId }));
-    if (refs.length > 0) actions.link(self, refs);
-  }
-
   function openEdit() {
     setForm((current) => ({ mode: "edit", key: current.key + 1 }));
     switchTo("edit");
@@ -287,27 +299,11 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     else setPanel(null);
   }
 
-  function discardFiles(files: DocumentFile[]) {
-    const ids = files.filter((file) => storedFileRef(file)).map((file) => file.id);
-    if (ids.length === 0) return;
-    void actions
-      .discardAttachments(ids)
-      .then((failed) => {
-        if (failed > 0)
-          toast.warning(`Couldn't delete ${plural(failed, "removed file")} yet`, { description: "Vault will try again the next time it syncs." });
-      })
-      .catch(() => undefined);
-  }
-
   function save(doc: VaultDocument, { linkedIds, addAnother }: DocumentSubmit) {
     const editing = form.mode === "edit";
-    const current = byId(documents, doc.id);
-    const next: VaultDocument = current ? { ...doc, links: current.links, favorite: current.favorite } : doc;
-    actions.save("documents", next);
-    syncLinks(doc.id, linkedIds);
+    saveDocument(doc, linkedIds);
     haptic("success");
     setSubjectId(doc.id);
-    if (current) discardFiles(current.files.filter((file) => !next.files.some((kept) => kept.id === file.id)));
     if (editing) {
       toast.success(`${doc.title} saved`);
       switchTo("detail");
@@ -349,21 +345,21 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     }
   }
 
-  function confirmDelete() {
-    if (!subject) return;
-    reportedMissing.current = subject.id;
-    const undo = actions.remove("documents", subject.id);
+  function deleteDocument(doc: VaultDocument) {
+    const links = liveCount(doc.id);
+    reportedMissing.current = doc.id;
+    const undo = actions.remove("documents", doc.id);
     setSubjectId(null);
-    setPicked((ids) => ids.filter((id) => id !== subject.id));
-    deleted.current = true;
-    toastWithUndo(`${subject.title} deleted`, undo);
+    setPicked((ids) => ids.filter((id) => id !== doc.id));
+    closePanel();
+    toastWithUndo(`${doc.title} deleted`, undo, revokedNote(links));
   }
 
-  function confirmBulkDelete() {
+  function deletePicked() {
+    const links = liveShares.filter((item) => item.documentIds.some((id) => visiblePicked.includes(id))).length;
     const undo = visiblePicked.map((id) => actions.remove("documents", id));
     setSelectMode(false);
-    setPanel(null);
-    toastWithUndo(`${plural(undo.length, "document")} deleted`, () => undo.forEach((restore) => restore()));
+    toastWithUndo(`${plural(undo.length, "document")} deleted`, () => undo.reverse().forEach((restore) => restore()), revokedNote(links));
   }
 
   function confirmRevoke() {
@@ -386,19 +382,14 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     else if (action === "share") openShare([id], false);
     else if (action === "favorite") toggleFavorite(doc);
     else if (action === "pin") togglePin(doc);
+    else if (action === "delete") deleteDocument(doc);
     else {
       setSubjectId(id);
-      if (action === "edit") {
-        setForm((current) => ({ mode: "edit", key: current.key + 1 }));
-        setPanel("edit");
-      } else {
-        deleteFromMenu.current = true;
-        setPanel("delete");
-      }
+      setForm((current) => ({ mode: "edit", key: current.key + 1 }));
+      setPanel("edit");
     }
   }
 
-  const subjectShares = subject ? liveCount(subject.id) : 0;
   const editing = form.mode === "edit";
   const formOpen = panel === "add" || panel === "edit";
 
@@ -448,9 +439,10 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                 </h2>
                 <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
                   {plural(visible.length, "document")}
+                  {urgencyFilter && vehicleAlerts.length > 0 && ` · ${plural(vehicleAlerts.length, "vehicle renewal")}`}
                   {activeTag !== ALL_TAGS && ` tagged #${activeTag}`}
                 </p>
-                {filtered && visible.length > 0 && (
+                {filtered && !nothingListed && (
                   <button
                     type="button"
                     onClick={resetFilters}
@@ -461,7 +453,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                 )}
               </div>
 
-              {visible.length === 0 && query.trim() && papers.length > 0 ? null : visible.length === 0 ? (
+              {visible.length === 0 && query.trim() && papers.length > 0 ? null : nothingListed ? (
                 query.trim() || activeTag !== ALL_TAGS || !emptyFilterCopy[filter] ? (
                   <EmptyState
                     icon={SearchX}
@@ -503,7 +495,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
             onSelectAll={() => setPicked(visible.map((doc) => doc.id))}
             onClear={() => setPicked([])}
             onShare={() => openShare(visiblePicked, false)}
-            onDelete={() => setPanel("bulk-delete")}
+            onDelete={deletePicked}
             onCancel={() => setSelectMode(false)}
           />
         )}
@@ -532,7 +524,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         onEdit={openEdit}
         onShare={() => subject && openShare([subject.id], true)}
         onDownload={() => subject && void download(subject)}
-        onDelete={() => switchTo("delete")}
+        onDelete={() => subject && deleteDocument(subject)}
       />
 
       <FormOverlay
@@ -602,43 +594,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           setShare((current) => ({ ...current, revoke: target }));
           switchTo("revoke");
         }}
-      />
-
-      <ConfirmDeleteDialog
-        open={panel === "delete"}
-        onOpenChange={(isOpen) => {
-          if (isOpen) return;
-          const fromMenu = deleteFromMenu.current;
-          deleteFromMenu.current = false;
-          if (deleted.current) {
-            deleted.current = false;
-            closePanel();
-          } else if (fromMenu) setPanel(null);
-          else switchTo("detail");
-        }}
-        title={`Delete ${subject?.title ?? "document"}?`}
-        description={
-          subject
-            ? `Its details and ${plural(subject.files.length, "file")}${
-                subjectShares > 0
-                  ? ` will be removed, and ${plural(subjectShares, "active share link")} that ${subjectShares === 1 ? "includes" : "include"} it will be revoked`
-                  : " will be removed"
-              }.`
-            : ""
-        }
-        onConfirm={confirmDelete}
-      />
-
-      <ConfirmDeleteDialog
-        open={panel === "bulk-delete"}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setPanel(null);
-        }}
-        title={`Delete ${plural(visiblePicked.length, "document")}?`}
-        description={`Their details and files will be removed. ${
-          visiblePicked.some((id) => liveCount(id) > 0) ? "Active share links that include them will be revoked. " : ""
-        }You can undo right after deleting.`}
-        onConfirm={confirmBulkDelete}
       />
 
       <ConfirmDeleteDialog

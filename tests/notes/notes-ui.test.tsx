@@ -259,6 +259,33 @@ describe("NotesView list", () => {
     expect(cardTitles()).toHaveLength(2);
   });
 
+  it("keeps the grid order when a checklist item is ticked and re-sorts once the search changes", async () => {
+    await mount([
+      note("n1", { title: "Groceries", checklist: [{ id: "k1", text: "Rice", done: false }] }),
+      note("n2", { title: "Gate code", updatedAt: "2026-11-02T10:00:00.000Z" }),
+    ]);
+    expect(cardTitles()).toEqual(["Gate code", "Groceries"]);
+    await click(container.querySelector('article [role="checkbox"]'));
+    expect(container.textContent).toContain("1/1 done");
+    expect(cardTitles()).toEqual(["Gate code", "Groceries"]);
+    await type(container.querySelector('input[type="search"]'), "g");
+    expect(cardTitles()).toEqual(["Groceries", "Gate code"]);
+  });
+
+  it("shows what quick capture inherits from the filter and lets it be removed", async () => {
+    await mount([note("n1", { title: "Receipts", tags: ["tax"] })]);
+    await click(buttonByText(container, "#tax"));
+    await type(document.getElementById("quick-capture"), "Tagged");
+    await click(buttonByText(container, "Save"));
+    expect(cardTitles()).toEqual(["Tagged", "Receipts"]);
+
+    await click(container.querySelector('[aria-label="Don\'t add #tax"]'));
+    await type(document.getElementById("quick-capture"), "Untagged");
+    await click(buttonByText(container, "Save"));
+    expect(cardTitles()).toEqual(["Tagged", "Receipts"]);
+    expect(container.querySelector('[aria-label="Don\'t add #tax"]')).not.toBeNull();
+  });
+
   it("shows designed empty states per view and restores archived notes with undo", async () => {
     await mount([note("n1", { title: "Old lease", archived: true }), note("n2", { title: "Gate code" })]);
     expect(cardTitles()).toEqual(["Gate code"]);

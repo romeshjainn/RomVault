@@ -6,10 +6,13 @@ import { expiryTextClass, lastFour } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
 import { Badge } from "@/components/ui/badge";
 import { BankMark } from "@/components/cards/bank-mark";
-import { CardActions } from "@/components/cards/card-actions";
+import { cardMenuActions } from "@/components/cards/card-actions";
 import { CardControlsDetails } from "@/components/cards/card-controls-details";
 import { customSection } from "@/components/cards/custom-section";
-import { AccountDetail, AccountDetailHeader } from "@/components/finance/account-detail";
+import { useCardNumberField } from "@/components/cards/use-card-number-field";
+import { AccountDetail, AccountDetailHeader, EncryptedNote } from "@/components/finance/account-detail";
+import { AddDetailsButton } from "@/components/finance/add-details-button";
+import { FieldList, missingDetailsLabel, type FieldSpec } from "@/components/finance/field-list";
 import { LinkedRow, LinkedRowMissing } from "@/components/finance/linked-row";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
@@ -19,12 +22,20 @@ type DebitCardDetailsProps = {
   name: string;
   account?: BankAccount;
   onEdit: () => void;
+  onAddMissing: () => void;
   onDelete: () => void;
 };
 
-export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }: DebitCardDetailsProps) {
+export function DebitCardDetails({ card, face, name, account, onEdit, onAddMissing, onDelete }: DebitCardDetailsProps) {
   const expiry = getCardExpiry(card.expiry);
   const ending = lastFour(card.number);
+  const information: FieldSpec[] = [
+    { id: "expiry", label: "Expiry", value: card.expiry, mono: true, optional: true },
+    { id: "network", label: "Network", value: networkLabels[card.network], copyable: false, optional: true },
+    { id: "tier", label: "Card type", value: card.tier, copyable: false, optional: true },
+  ];
+  const number = useCardNumberField("debitCards", card);
+  const missingLabel = missingDetailsLabel([number, ...information]);
 
   return (
     <AccountDetail
@@ -43,6 +54,10 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
             )
           }
           subtitle={["Debit", card.network && networkLabels[card.network], ending && `•••• ${ending}`].filter(Boolean).join(" · ")}
+          editLabel={`Edit ${name}`}
+          onEdit={onEdit}
+          menuLabel={`More actions for ${name}`}
+          menuActions={cardMenuActions(face, name, onDelete)}
         />
       }
       sections={[
@@ -62,27 +77,27 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
               ) : (
                 <LinkedRowMissing>Linked account was removed</LinkedRowMissing>
               )}
-              <p className="text-xs text-muted-foreground">Tap the card to see its number, CVV and PIN</p>
             </div>
           ),
         },
         {
           id: "information",
           title: "Card information",
-          columns: 2,
-          fields: [
-            { id: "expiry", label: "Expiry", value: card.expiry, mono: true },
-            { id: "network", label: "Network", value: networkLabels[card.network], copyable: false },
-            { id: "tier", label: "Card type", value: card.tier, copyable: false },
-          ],
+          fields: [number],
+          children: (
+            <>
+              <FieldList columns={2} fields={information} />
+              {missingLabel && <AddDetailsButton label={missingLabel} onClick={onAddMissing} />}
+            </>
+          ),
         },
         customSection(card.customFields, onEdit),
-        { id: "additional", title: "Controls and limits", children: <CardControlsDetails card={card} /> },
+        { id: "additional", title: "Controls and limits", children: <CardControlsDetails card={card} onAdd={onAddMissing} /> },
       ]}
       footer={
         <>
           <RelatedItemsSection hideImplicit={["bankAccounts"]} item={{ collection: "debitCards", id: card.id }} title="Related items" className="px-4 py-4 md:px-5" />
-          <CardActions face={face} name={name} onEdit={onEdit} onDelete={onDelete} className="p-3 md:px-5" />
+          <EncryptedNote />
         </>
       }
     />

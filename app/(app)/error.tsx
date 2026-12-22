@@ -20,8 +20,15 @@ function errorDigest(error: unknown) {
   return undefined;
 }
 
+const CHUNK_ERROR = /loading (css )?chunk|failed to load chunk|dynamically imported module|importing a module script failed/i;
+
+function isChunkLoadError(error: unknown) {
+  return error instanceof Error && (error.name === "ChunkLoadError" || CHUNK_ERROR.test(error.message));
+}
+
 export default function AppError({ error, retry }: ErrorProps) {
   const digest = errorDigest(error);
+  const chunkFailed = isChunkLoadError(error);
 
   useEffect(() => {
     markBootFailed();
@@ -38,7 +45,9 @@ export default function AppError({ error, retry }: ErrorProps) {
       </span>
       <h2 className="mt-4 text-base font-semibold tracking-tight">Something went wrong</h2>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        This section couldn&apos;t load. Your encrypted data is unaffected — try again, or head back to your dashboard.
+        {chunkFailed
+          ? "Part of the app couldn't be downloaded, often because Vault was just updated. Your encrypted data is unaffected. Reload to continue."
+          : "This section couldn't load. Your encrypted data is unaffected — try again, or head back to Home."}
       </p>
       {digest ? (
         <p className="mt-3 text-xs text-muted-foreground">
@@ -46,12 +55,12 @@ export default function AppError({ error, retry }: ErrorProps) {
         </p>
       ) : null}
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-        <Button className="h-11 px-4 md:h-10" onClick={() => retry()}>
+        <Button className="h-11 px-4 md:h-10" onClick={() => (chunkFailed ? window.location.reload() : retry())}>
           <RotateCcw aria-hidden />
-          Try again
+          {chunkFailed ? "Reload" : "Try again"}
         </Button>
         <Button asChild variant="outline" className="h-11 px-4 md:h-10">
-          <Link href="/">Go to dashboard</Link>
+          <Link href="/">Go to Home</Link>
         </Button>
       </div>
     </section>

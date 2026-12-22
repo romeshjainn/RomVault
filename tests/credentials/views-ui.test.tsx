@@ -154,6 +154,20 @@ describe("PasswordsView", () => {
 });
 
 describe("ContactsView", () => {
+  it("marks the profile's email as primary even when an older flag points elsewhere", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "contacts", contact("ct1", { value: "old@example.com", label: "Aold", primary: true })),
+      await encryptedRow(key, "contacts", contact("ct2", { value: "new@example.com", label: "New" })),
+      await encryptedRow(key, "profile", { emailId: "ct2" }, { id: "profile" }),
+    ];
+    await mount(rows, <ContactsView />, key);
+    const items = [...container.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    expect(items[0]).toContain("new@example.com");
+    expect(items[0]).toContain("Primary");
+    expect(items[1]).not.toContain("Primary");
+  });
+
   it("lists what uses a contact via the relations index and counts it on the row", async () => {
     const key = await generateVaultKey();
     const rows = [

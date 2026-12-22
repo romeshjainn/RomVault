@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VaultSessionError } from "@/lib/vault/errors";
 import {
+  KEYRING_TIMEOUT_MS,
   createSupabaseKeyringRepo,
   mapKeyringError,
   parseKeyringRecord,
@@ -104,6 +105,19 @@ describe("Supabase keyring repo", () => {
     expect(loaded).toMatchObject({ wrappedKeyRecovery: null, updatedAt: row.updated_at, keyVersion: 1 });
     expect(calls).toContainEqual({ method: "from", args: ["vault_keyring"] });
     expect(calls).toContainEqual({ method: "eq", args: ["user_id", USER_ID] });
+  });
+
+  it("bounds the request and treats a timeout as a network error", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging: Record<string, () => unknown> = { select: () => hanging, eq: () => hanging, maybeSingle: () => new Promise(() => undefined) };
+      const loading = createSupabaseKeyringRepo({ from: () => hanging } as never).load(USER_ID);
+      const rejected = expect(loading).rejects.toMatchObject({ code: "network" });
+      await vi.advanceTimersByTimeAsync(KEYRING_TIMEOUT_MS);
+      await rejected;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns null when no row exists", async () => {

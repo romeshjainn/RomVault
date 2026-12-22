@@ -22,7 +22,7 @@ Payment history timeline, reward expiry date, link to the card's online-banking 
 Add related passwords/contacts via `links`; show "paid vs due" history from `statements`; unify bill list label across pages.
 
 ## Visual
-Utilization meter: warning > 30%, destructive > 70% (confirm thresholds in code before adopting) **[P]**.
+Utilization meter: neutral below 30%, warning from 30%, destructive from 60% (`utilizationTone` in `lib/credit-cards.ts`) **[V]**.
 
 ## Mobile
 Bill actions need ≥44px; native notifications are Android only.

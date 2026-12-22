@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
-import type { CreditCard } from "@/lib/types";
-import { creditCard } from "../relations/fixtures";
+import type { BankAccount, CreditCard } from "@/lib/types";
+import { account, creditCard } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 
 vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
@@ -23,6 +23,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toast) }));
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
 const { DashboardView } = await import("@/components/dashboard/dashboard-view");
+const { CreditCardDetails } = await import("@/components/credit-cards/credit-card-details");
 const { MoneyOverviewView } = await import("@/components/money/money-overview-view");
 const { ReminderSettings } = await import("@/components/settings/reminder-settings");
 
@@ -69,11 +70,12 @@ function Probe({ onVault }: { onVault: (value: ReturnType<typeof useVault>) => v
   return null;
 }
 
-async function render(view: React.ReactNode, cards: CreditCard[] = []) {
+async function render(view: React.ReactNode, cards: CreditCard[] = [], accounts: BankAccount[] = []) {
   const key = await generateVaultKey();
   const engine = createFakeEngine([
     await encryptedRow(key, "preferences", { maskByDefault: false }, { id: "preferences" }),
     ...(await Promise.all(cards.map((item) => encryptedRow(key, "creditCards", item as unknown as Record<string, unknown>)))),
+    ...(await Promise.all(accounts.map((item) => encryptedRow(key, "bankAccounts", item as unknown as Record<string, unknown>)))),
   ]);
   const deps = { userId: USER_ID, getVaultKey: () => key, createEngine: () => engine, createServices: () => createFakeServices() };
   await act(async () => {
@@ -133,6 +135,66 @@ describe("dashboard bills", () => {
   it("stays away when there are no credit cards", async () => {
     await render(<DashboardView />);
     expect(container.textContent).not.toContain("Credit card bills");
+  });
+});
+
+describe("paying a bill from an account", () => {
+  const owned = (extra: Partial<CreditCard> = {}) => creditCard("c1", undefined, { outstanding: 5000, statements: [bill], ...extra });
+  const bank = account("a1", { balance: 9000, balanceUpdatedOn: "2026-12-01T06:00:00.000Z" });
+  const autopay = { autopay: true, autopayAccountId: "a1" };
+  const balance = () => probe.vault!.bankAccounts[0].balance;
+
+  it("suggests the autopay account, debits it once on a double tap and undoes everything", async () => {
+    await render(<DashboardView />, [owned(autopay)], [bank]);
+    await click("Mark Rewards as paid");
+    expect(saved().outstanding).toBe(5000);
+    expect(document.querySelector("#pay-bill-account")!.textContent).toContain("Salary");
+    const submit = button("Mark paid");
+    await act(async () => {
+      submit.click();
+      submit.click();
+    });
+    await act(async () => void (await vi.waitFor(() => expect(balance()).toBe(7800))));
+    expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ paidOn: "2026-12-22", paidFromAccountId: "a1" }] });
+    expect(probe.vault!.transactions).toHaveLength(2);
+    await act(async () => void (await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())));
+
+    await act(async () => toast.success.mock.calls[0][1].action.onClick());
+    await act(async () => void (await vi.waitFor(() => expect(balance()).toBe(9000))));
+    expect(saved().outstanding).toBe(5000);
+    expect(saved().statements![0]).toEqual(bill);
+  });
+
+  it("leaves the bank alone when no balance should be adjusted", async () => {
+    await render(<DashboardView />, [owned()], [bank]);
+    await click("Mark Rewards as paid");
+    expect(document.querySelector("#pay-bill-account")!.textContent).toContain("Don't adjust a balance");
+    await click("Mark paid");
+    expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ paidOn: "2026-12-22" }] });
+    expect(saved().statements![0].paidFromAccountId).toBeUndefined();
+    expect(balance()).toBe(9000);
+  });
+
+  it("marks paid in one tap when no account has a balance", async () => {
+    await render(<DashboardView />, [owned()], [account("a1")]);
+    await click("Mark Rewards as paid");
+    expect(document.querySelector("#pay-bill-account")).toBeNull();
+    expect(saved().outstanding).toBe(3800);
+  });
+
+  it("asks whether autopay went through and lets the answer wait", async () => {
+    const onMarkPaid = vi.fn();
+    const late = { ...bill, statementDate: "2026-12-01", dueDate: "2026-12-20" };
+    const noop = () => undefined;
+    await render(
+      <CreditCardDetails card={owned({ ...autopay, statements: [late] })} showAmounts onEdit={noop} onAddMissing={noop} onMarkPaid={onMarkPaid} onEditBill={noop} onDelete={noop} />
+    );
+    expect(container.textContent).toContain("Did it go through?");
+    await click("Yes, paid");
+    expect(onMarkPaid).toHaveBeenCalledWith(late);
+    await click("Not yet");
+    expect(container.textContent).not.toContain("Did it go through?");
+    expect(button("Mark paid")).toBeDefined();
   });
 });
 

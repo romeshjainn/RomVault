@@ -361,6 +361,8 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
   dirty.add("preferences");
   let derivedProfile: Profile = buildProfile(userId, account, undefined);
   let derivedPreferences: Preferences = { ...DEFAULT_PREFERENCES };
+  let derivedState: VaultStoreSnapshot["state"] = { ...derivedCollections, profile: derivedProfile, preferences: derivedPreferences };
+  let derivedMeta: VaultStoreSnapshot["meta"] = {};
   let snapshot: VaultStoreSnapshot = buildSnapshot();
 
   function sortedCollection(key: CollectionKey) {
@@ -378,14 +380,16 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
       if (dirty.has("profile")) derivedProfile = buildProfile(userId, account, records.get(PROFILE_ID)?.data);
       if (dirty.has("preferences"))
         derivedPreferences = { ...DEFAULT_PREFERENCES, ...(records.get(PREFERENCES_ID)?.data as Partial<Preferences> | undefined) };
+      derivedState = { ...derivedCollections, profile: derivedProfile, preferences: derivedPreferences };
+      const meta: Record<string, ItemMeta> = {};
+      for (const [id, record] of records) meta[id] = record.meta;
+      derivedMeta = meta;
       dirty = new Set();
     }
-    const meta: Record<string, ItemMeta> = {};
-    for (const [id, record] of records) meta[id] = record.meta;
     return {
       phase,
-      state: { ...derivedCollections, profile: derivedProfile, preferences: derivedPreferences },
-      meta,
+      state: derivedState,
+      meta: derivedMeta,
       sync,
       account,
       undecryptable: undecryptable.size,

@@ -28,8 +28,11 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-urgent: var(--urgent);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -156,8 +159,11 @@
   --accent-foreground: oklch(0.3 0.06 178);
   --destructive: oklch(0.53 0.2 27);
   --success: oklch(0.52 0.1 165);
+  --success-foreground: oklch(0.985 0.002 250);
   --warning: oklch(0.53 0.125 65);
+  --warning-foreground: oklch(0.985 0.002 250);
   --info: oklch(0.5 0.14 250);
+  --info-foreground: oklch(0.985 0.002 250);
   --urgent: oklch(0.53 0.15 48);
   --border: oklch(0.918 0.004 250);
   --input: oklch(0.88 0.006 250);
@@ -272,8 +278,11 @@
   --accent-foreground: oklch(0.88 0.06 175);
   --destructive: oklch(0.73 0.16 24);
   --success: oklch(0.76 0.12 155);
+  --success-foreground: oklch(0.2 0.008 260);
   --warning: oklch(0.84 0.13 88);
+  --warning-foreground: oklch(0.2 0.008 260);
   --info: oklch(0.76 0.11 250);
+  --info-foreground: oklch(0.2 0.008 260);
   --urgent: oklch(0.77 0.14 52);
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
@@ -464,5 +473,15 @@
 
   svg.lucide-loader-circle {
     animation: pulse 1.5s ease-in-out infinite !important;
+  }
+}
+
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-checked="true"],
+  [aria-selected="true"],
+  [aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

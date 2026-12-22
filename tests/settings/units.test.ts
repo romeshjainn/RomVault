@@ -22,7 +22,7 @@ describe("settings sections", () => {
   it("has the six sections with unique ids and valid groups", () => {
     expect(new Set(settingsSections.map((section) => section.id)).size).toBe(settingsSections.length);
     expect(settingsSections.every((section) => settingsGroups.includes(section.group))).toBe(true);
-    expect(settingsSections.map((section) => section.label)).toEqual(["Profile", "Security", "Reminders", "Appearance", "Data & offline", "About"]);
+    expect(settingsSections.map((section) => section.label)).toEqual(["Profile", "Security", "Card bill reminders", "Appearance", "Data & offline", "About"]);
     expect(findSettingsSection("nope")).toBeUndefined();
   });
 });

@@ -9,12 +9,15 @@ import { useBackHandler } from "@/lib/native/back-navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, inputClass } from "@/components/common/form-field";
+import { FormMessage } from "@/components/auth/form-message";
+import { saveObjectUrl } from "@/components/files/save-file";
 import { AuthCard } from "@/components/auth/auth-card";
 import { RecoveryKeyPrintSheet } from "@/components/lock/recovery-key-print-sheet";
 
 type RecoveryKeyStepProps = {
   recoveryKey: string;
   reason: "setup" | "recovery" | "regenerated";
+  oldLogin?: string;
   onDone: () => void;
 };
 
@@ -43,7 +46,7 @@ function pickGroup(count: number) {
   return value[0] % count;
 }
 
-function downloadRecoveryKey(recoveryKey: string) {
+async function downloadRecoveryKey(recoveryKey: string) {
   const text = [
     "Vault recovery key",
     `Saved ${new Date().toISOString().slice(0, 10)}`,
@@ -55,18 +58,14 @@ function downloadRecoveryKey(recoveryKey: string) {
     "",
   ].join("\n");
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "vault-recovery-key.txt";
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-  toast.success("Recovery key downloaded");
+  try {
+    if (await saveObjectUrl(url, "vault-recovery-key.txt")) toast.success("Recovery key downloaded");
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 }
 
-export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStepProps) {
+export function RecoveryKeyStep({ recoveryKey, reason, oldLogin, onDone }: RecoveryKeyStepProps) {
   const groups = recoveryKey.split("-");
   const [phase, setPhase] = useState<"show" | "confirm">("show");
   const [groupIndex] = useState(() => pickGroup(groups.length));
@@ -144,6 +143,12 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
     <AuthCard title={text.title} description={text.description}>
       <RecoveryKeyPrintSheet groups={groups} />
       <div className="space-y-4">
+        {oldLogin && (
+          <FormMessage tone="info">
+            <span className="block font-medium">Sign-in still uses your old password</span>
+            <span className="mt-0.5 block">{oldLogin}</span>
+          </FormMessage>
+        )}
         <div role="group" aria-label="Recovery key" className="rounded-lg border bg-subtle p-3 md:p-4">
           <p className="sr-only">{recoveryKey}</p>
           <ol aria-hidden className="grid grid-cols-4 gap-x-2 gap-y-2.5 font-mono text-sm tracking-wide tabular-nums select-all">

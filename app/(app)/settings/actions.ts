@@ -3,13 +3,16 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/security/logger";
-import { LOGIN_KDF_KEY } from "@/lib/auth/owner";
+import { getVaultOwner, LOGIN_KDF_KEY } from "@/lib/auth/owner";
 import { clearLocalSession, getLiveUser, recordSecurityEvent } from "@/lib/auth/server-session";
+import { macMatches } from "@/lib/recovery/gate";
+import { getRecoveryPepper, loadRecovery } from "@/lib/recovery/store";
 import { createSupabaseAccountAdmin } from "./_lib/account-admin";
 import { verifyPassword } from "./_lib/verify-password";
 import {
   runChangeAccountPassword,
   runDeleteAccount,
+  runResetAccountPassword,
   runVerifyErase,
   type AccountDeps,
 } from "./_lib/account-actions";
@@ -56,6 +59,29 @@ async function deps(): Promise<AccountDeps> {
 
 export async function changeAccountPassword(_prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
   return runChangeAccountPassword(await deps(), formData);
+}
+
+export async function canResetAccountPassword(): Promise<boolean> {
+  const { live } = await getLiveUser(await createClient());
+  const pepper = getRecoveryPepper();
+  if (!live || !pepper || (await getVaultOwner()).userId !== live.user.id) return false;
+  return (await loadRecovery(pepper, live.user.id)) !== null;
+}
+
+export async function resetAccountPassword(formData: FormData): Promise<SettingsActionState> {
+  return runResetAccountPassword(
+    {
+      ...(await deps()),
+      async verifyProof(userId, proof) {
+        const pepper = getRecoveryPepper();
+        if (!pepper || (await getVaultOwner()).userId !== userId) return "unavailable";
+        const record = await loadRecovery(pepper, userId);
+        if (!record) return "unavailable";
+        return macMatches(pepper, "proof", proof, record.proofMac) ? "ok" : "wrong";
+      },
+    },
+    formData,
+  );
 }
 
 export async function verifyErasePassword(_prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {

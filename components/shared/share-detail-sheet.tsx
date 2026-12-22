@@ -30,7 +30,7 @@ const serverActivityMeta: Record<OwnerShareActivity["action"], { label: string; 
   viewed: { label: "Viewed", icon: Eye },
   downloaded: { label: "Downloaded files", icon: Download },
   denied_password: { label: "Wrong password entered", icon: KeyRound },
-  denied_expired: { label: "Blocked after link ended", icon: ShieldAlert },
+  denied_expired: { label: "Blocked (expired or view limit)", icon: ShieldAlert },
   denied_revoked: { label: "Blocked after revoke", icon: ShieldAlert },
 };
 
@@ -188,11 +188,10 @@ export function ShareDetailSheet({ view, documents, now, open, onOpenChange, onR
           )}
         </section>
 
-        <DetailAccordion>
+        <DetailAccordion defaultValue={["activity"]}>
           <DetailAccordionSection value="access" title="Access" icon={ShieldCheck} meta={link.allowDownload ? "Download button on" : "Download button off"}>
             <dl className="divide-y">
               {[
-                { label: "View documents", allowed: true },
                 { label: "Download button", allowed: link.allowDownload },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-4 py-2.5">

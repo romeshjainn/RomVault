@@ -10,7 +10,7 @@ const tileClass =
   "press group flex w-full flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const iconClass =
   "relative flex size-14 items-center justify-center rounded-2xl shadow-card transition-transform duration-150 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 md:size-16";
-const labelClass = "line-clamp-2 text-xs leading-tight font-semibold md:text-[13px]";
+const labelClass = "line-clamp-2 text-xs leading-tight font-semibold md:text-sm";
 
 function ModuleTile({ item, count }: { item: NavItem; count?: number }) {
   const Icon = item.icon;

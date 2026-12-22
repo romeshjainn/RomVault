@@ -12,6 +12,7 @@ import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
 import { downloadActionFor } from "@/components/files/download-action";
 import { fileErrorMessage } from "@/components/files/file-errors";
+import { OfflineFileToggle } from "@/components/files/offline-file-toggle";
 import { FilePreviewFrame } from "@/components/files/file-preview-frame";
 import { FileThumbnail } from "@/components/files/file-thumbnail";
 import { FileViewer } from "@/components/files/file-viewer";
@@ -180,6 +181,11 @@ export function DocumentPreview({ files, empty }: DocumentPreviewProps) {
           </>
         )}
       </div>
+      {preview.stored && !replacing && (
+        <div className="px-3.5 pb-2 empty:hidden">
+          <OfflineFileToggle key={active.id} file={active} />
+        </div>
+      )}
       {replacing && (
         <TransferBar progress={replacer.state?.progress ?? null} label={`Replacing ${active.name}`} className="h-0.5 rounded-none" />
       )}

@@ -28,6 +28,7 @@ final class WidgetStore {
 
     static final String ACCOUNTS = "accounts";
     static final String CARDS = "cards";
+    static final String AT = "at";
 
     private static final String PREFS = "vault_widgets";
     private static final String ENABLED = "enabled";
@@ -103,6 +104,7 @@ final class WidgetStore {
             Set<String> selected = selected();
             JSONObject clean = new JSONObject();
             clean.put(ACCOUNTS, cleanItems(snapshot.optJSONArray(ACCOUNTS), amounts, selected));
+            if (snapshot.optLong(AT) > 0) clean.put(AT, snapshot.optLong(AT));
             clean.put(CARDS, cleanItems(snapshot.optJSONArray(CARDS), amounts, selected));
 
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);

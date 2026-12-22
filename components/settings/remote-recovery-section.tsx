@@ -52,7 +52,7 @@ export function RemoteRecoverySection() {
 
   let description = "Checking…";
   if (state?.status === "unavailable") description = "Couldn't load remote recovery. Reload to try again.";
-  else if (state?.status === "not-configured" && !state.available) description = "Not available: the server's recovery secret isn't set.";
+  else if (state?.status === "not-configured" && !state.available) description = "Not available: this server isn't set up for it yet.";
   else if (state?.status === "not-configured") description = "Not set up. Without it, a forgotten master password needs your recovery key.";
   else if (configured) description = `Last changed ${new Date(configured.updatedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}.`;
 

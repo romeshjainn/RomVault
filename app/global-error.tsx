@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { useEffect, useLayoutEffect } from "react";
+import { Geist_Mono, Manrope } from "next/font/google";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import { logError } from "@/lib/diagnostics/error-log";
 import { markBootFailed } from "@/lib/ota/updater";
 import { Button } from "@/components/ui/button";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 type GlobalErrorProps = {
@@ -39,14 +39,17 @@ function errorDigest(error: unknown) {
 export default function GlobalError({ error, retry }: GlobalErrorProps) {
   const digest = errorDigest(error);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", resolveDark());
+  }, []);
+
+  useEffect(() => {
     markBootFailed();
     logError("boundary:global", error);
   }, [error]);
 
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col items-center justify-center bg-background px-4 py-12 text-foreground">
         <title>Something went wrong · Vault</title>
         <main

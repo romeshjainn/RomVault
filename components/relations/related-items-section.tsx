@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { relevantDocuments } from "@/lib/personal/details";
 import { useVaultSync } from "@/lib/vault-store";
-import { collectionMeta, groupByCollection, LINKABLE_COLLECTIONS, MAX_LINKS, readLinks, refKey, resolveRef, type ItemRef, type LinkableCollection } from "@/lib/relations";
+import { collectionMeta, groupByCollection, isItemRef, LINKABLE_COLLECTIONS, MAX_LINKS, refKey, resolveRef, type ItemRef, type LinkableCollection, type RelationOwner } from "@/lib/relations";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinkItemsPicker } from "@/components/relations/link-items-picker";
 import { useLinkableState, useRelations, type RelatedItem } from "@/components/relations/use-relations";
 
 type RelatedItemsSectionProps = {
-  item: ItemRef;
+  item: RelationOwner;
   title?: string;
   collections?: readonly LinkableCollection[];
   onNavigate?: () => void;
@@ -32,16 +32,17 @@ export function RelatedItemsSection({
   className,
 }: RelatedItemsSectionProps) {
   const { phase } = useVaultSync();
-  const { related: all, exists, link, unlink } = useRelations(item);
+  const { related: all, exists, linkCount, link, unlink } = useRelations(item);
   const state = useLinkableState();
   const details = usePersonalDetails();
   const related = hideImplicit ? all.filter((entry) => entry.linked || !hideImplicit.includes(entry.ref.collection)) : all;
   const [pickerOpen, setPickerOpen] = useState(false);
   const headingId = `related-${item.collection}-${item.id}`;
-  const self = resolveRef(state, item);
+  const source = isItemRef(item) ? item : null;
+  const self = source && resolveRef(state, source);
   const suggested =
-    self && collections.includes("documents") && readLinks(self.links).length < MAX_LINKS
-      ? relevantDocuments(details, item, self).filter((doc) => !all.some((entry) => entry.key === refKey(doc.ref)))
+    source && self && collections.includes("documents") && linkCount < MAX_LINKS
+      ? relevantDocuments(details, source, self).filter((doc) => !all.some((entry) => entry.key === refKey(doc.ref)))
       : [];
   const SuggestedIcon = collectionMeta.documents.icon;
   const groups = groupByCollection(related);
@@ -132,7 +133,7 @@ export function RelatedItemsSection({
                           onClick={() => handleUnlink(entry)}
                           aria-label={`Unlink ${entry.title}`}
                           title="Unlink"
-                          className="size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8 md:opacity-0 md:group-hover/related:opacity-100 md:focus-visible:opacity-100"
+                          className="size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8 md:pointer-coarse:size-11 md:pointer-fine:opacity-0 md:group-hover/related:opacity-100 md:focus-visible:opacity-100"
                         >
                           <Unlink aria-hidden />
                         </Button>

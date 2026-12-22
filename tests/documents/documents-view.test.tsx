@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
 import { getDocumentType } from "@/lib/document-types";
-import type { DocumentFile, DocumentTypeId, VaultDocument } from "@/lib/types";
+import type { DocumentFile, DocumentTypeId, VaultDocument, Vehicle } from "@/lib/types";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 
 const toastMock = vi.hoisted(() => {
@@ -127,9 +127,12 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function mount(props: { initialId?: string; startAdding?: boolean } = {}, docs = fixtures()) {
+async function mount(props: { initialId?: string; startAdding?: boolean } = {}, docs = fixtures(), vehicles: Vehicle[] = []) {
   const key = await generateVaultKey();
-  const rows = await Promise.all(docs.map((item) => encryptedRow(key, "documents", item)));
+  const rows = await Promise.all([
+    ...docs.map((item) => encryptedRow(key, "documents", item)),
+    ...vehicles.map((item) => encryptedRow(key, "vehicles", item)),
+  ]);
   const local = createFakeEngine(rows);
   const services = createFakeServices();
   services.deleteAttachment = async (id) => {
@@ -214,8 +217,8 @@ function rowTitles() {
 describe("DocumentsView", () => {
   it("searches across number, tags and custom type, filters by smart chips and sorts", async () => {
     await mount();
-    expect(rowTitles()).toEqual(["Passport", "Star Health", "PAN card"]);
-    expect(groupTitles("group-attention")).toEqual(["Passport", "Star Health"]);
+    expect(rowTitles()).toEqual(["Passport", "PAN card", "Star Health"]);
+    expect(groupTitles("group-attention")).toEqual(["Passport"]);
     expect(container.textContent).toContain("Insurance policy");
 
     const search = byLabel(container, "Search documents") as HTMLInputElement;
@@ -380,7 +383,7 @@ describe("DocumentsView", () => {
     expect(add.textContent).toContain("From gallery");
   });
 
-  it("adds several documents to a set, links one, and lists incomplete ones under Needs attention", async () => {
+  it("adds several documents to a set, links one, and keeps incomplete ones in their category", async () => {
     await mount({ startAdding: true });
     const blank = await waitForDialog("Add document");
     await click(blank.querySelector("[id$='-type']")!);
@@ -395,6 +398,7 @@ describe("DocumentsView", () => {
     const input = (name: string) => document.querySelector<HTMLInputElement>(`[role=dialog] input[id$='-${name}']`)!;
     await type(input("title"), "Semester 1");
     await type(input("number"), "R-1");
+    await click(byText(document, "[role=dialog] button", /^More details/));
     await type(input("set"), "B.Tech");
     await click(byText(document, "button", "Link documents"));
     await click([...document.querySelectorAll('[role="checkbox"]')].find((el) => el.textContent?.startsWith("PAN card"))!);
@@ -405,7 +409,9 @@ describe("DocumentsView", () => {
     await click(byText(document, "button", "Add document"));
     await waitFor(() => !document.querySelector('[role="dialog"][data-state="open"]'));
 
-    expect(groupTitles("group-attention")).toEqual(expect.arrayContaining(["Semester 1", "Semester 2"]));
+    expect(groupTitles("group-attention")).toEqual(["Passport"]);
+    expect(container.textContent).toContain("2 documents in this set · 2 missing info");
+    await click(byLabel(container, "Open set B.Tech, 2 documents"));
 
     await click(openButton("Semester 1"));
     const sheet = await waitForDialog("Related");
@@ -441,12 +447,59 @@ describe("DocumentsView", () => {
     await click(byLabel(container, "Select Passport"));
     await click(byLabel(container, "Select Star Health"));
     await click(byLabel(container, "Delete selected documents"));
-    const confirm = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
-    expect(confirm.textContent).toContain("Delete 2 documents?");
-    await click(byText(confirm, "button", "Delete"));
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(rowTitles()).toEqual(["PAN card"]);
     const options = toastMock.success.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
     await act(async () => options.action.onClick());
     expect(rowTitles()).toHaveLength(3);
+  });
+
+  it("restores files and links when linked documents are deleted together and undone", async () => {
+    const [passport, pan, policy] = fixtures();
+    await mount({}, [pan, { ...passport, links: [{ collection: "documents", id: "d-pan" }] }, policy]);
+    await click(byLabel(container, "Select documents"));
+    await click(byLabel(container, "Select PAN card"));
+    await click(byLabel(container, "Select Passport"));
+    await click(byLabel(container, "Delete selected documents"));
+    const options = toastMock.success.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
+    await act(async () => options.action.onClick());
+    await click(openButton("Passport"));
+    const sheet = await waitForDialog("Related");
+    expect(sheet.textContent).toContain("PAN card");
+    expect(sheet.textContent).toContain("passport.pdf");
+    expect(removed).toEqual([]);
+  });
+
+  it("lists vehicle renewals under the urgency filters and shows each vehicle paper once", async () => {
+    const paper = (id: string, kind: string, title: string) => ({ id, kind, title, addedOn: "2026-01-01", file: file(`f-${id}`, `${id}.pdf`) });
+    const car = {
+      id: "v1",
+      type: "car",
+      make: "Hyundai",
+      model: "Creta",
+      registrationNumber: "MH04AB1234",
+      fuel: "Petrol",
+      specs: {},
+      registration: {},
+      ownership: {},
+      insurance: { provider: "Acko", validTill: shiftDays(-2) },
+      puc: { validTill: shiftDays(8) },
+      service: {},
+      documents: [paper("p-ins", "insurance", "Policy copy"), paper("p-other", "other", "Loan letter")],
+      customFields: [],
+      updatedAt: "2026-11-01T10:00:00.000Z",
+    } as unknown as Vehicle;
+    await mount({}, fixtures(), [car]);
+    expect(container.querySelectorAll("[data-slot=vehicle-alert]")).toHaveLength(2);
+    expect(container.textContent).toContain("Loan letter");
+    expect(container.textContent).not.toContain("Policy copy");
+
+    await click(byText(container, "button", /^Expired\s*1$/));
+    expect(rowTitles()).toEqual([]);
+    expect(byText(container, "[data-slot=vehicle-alert]", /insurance/)).toBeTruthy();
+    expect(container.textContent).not.toContain("Nothing has expired");
+    await click(byText(container, "button", /^Due soon\s*2$/));
+    expect(rowTitles()).toEqual(["Passport"]);
+    expect(byText(container, "[data-slot=vehicle-alert]", /PUC/)).toBeTruthy();
   });
 });

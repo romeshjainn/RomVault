@@ -62,7 +62,7 @@ If the signing values are added before step 5, the push publishes an Android rel
 
 **App**
 - Don't roll back to an older build while any device has unsynced debts. Old builds can't restore new backups.
-- 54 of 171 brands show initials until their SVG is added to `public/logos/`.
+- 54 of 171 brands show initials until their icon is added in `lib/logos`.
 - The scanner can't read HEIC photos.
 - On the web, the browser Back button leaves the page instead of closing a pop-up. On Android, Back is meant to close it; check on the phone.
 - After creating a new recovery key, fingerprint unlock must be turned on again.
