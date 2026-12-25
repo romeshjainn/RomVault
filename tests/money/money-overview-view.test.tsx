@@ -105,6 +105,34 @@ describe("money overview", () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1234 })]);
     expect(container.querySelector('section[aria-label="Total money"]')?.textContent).toContain("₹1,234");
   });
+
+  it("keeps lists closed until tapped and transactions on their own tab", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1234 })]);
+    const hidden = (selector: string) => container.querySelector<HTMLElement>(selector)!.hidden;
+    expect(hidden("#bank-panel")).toBe(true);
+    expect(hidden("#money-breakdown")).toBe(true);
+    expect(hidden('[data-money-tab="transactions"]')).toBe(true);
+
+    await act(async () => container.querySelector<HTMLElement>("#bank-heading button")!.click());
+    expect(hidden("#bank-panel")).toBe(false);
+    await act(async () => container.querySelector<HTMLElement>('[aria-controls="money-breakdown"]')!.click());
+    expect(hidden("#money-breakdown")).toBe(false);
+
+    await act(async () => [...container.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent === "Transactions")!.click());
+    expect(hidden('[data-money-tab="transactions"]')).toBe(false);
+    expect(hidden('[data-money-tab="accounts"]')).toBe(true);
+  });
+
+  it("opens the section a link points to", async () => {
+    window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
+    window.location.hash = "#money-owed";
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1234 })]);
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector<HTMLElement>("#money-owed-panel")!.hidden).toBe(false));
+    });
+    expect(container.querySelector<HTMLElement>("#bank-panel")!.hidden).toBe(true);
+    expect(window.location.hash).toBe("");
+  });
 });
 
 describe("money selectors", () => {

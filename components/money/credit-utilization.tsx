@@ -42,9 +42,9 @@ export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
         <p className="text-xs text-muted-foreground">{utilizationHint[tone]}</p>
       </div>
       <UtilizationMeter value={percent} label="Credit used" />
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="grid gap-1 sm:grid-cols-3 sm:gap-2">
         {figures.map((figure, index) => (
-          <div key={figure.label} className={cn("min-w-0", index === 1 && "text-center", index === 2 && "text-right")}>
+          <div key={figure.label} className={cn("flex min-w-0 items-baseline justify-between gap-3 sm:block", index === 1 && "sm:text-center", index === 2 && "sm:text-right")}>
             <dt className="text-xs text-muted-foreground">{figure.label}</dt>
             <dd className="text-sm font-medium wrap-anywhere">
               <Amount value={figure.value} show={show} />

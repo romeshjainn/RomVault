@@ -6,13 +6,15 @@ import { getDebts } from "@/lib/finance/selectors";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
-import { CategoryTag } from "@/components/money/category-tag";
 import { DebtList } from "@/components/money/debt-list";
+import { MoneyPanel, type MoneyPanelToggle } from "@/components/money/money-panel";
 import { useDebtEditor } from "@/components/money/use-debt-editor";
 
 export const pendingDebts = (debts: Debt[], direction: Debt["direction"]) => debts.filter((debt) => debt.direction === direction && !debt.settledAt && debt.amount > 0);
 
-export function MoneyOwedSection({ show, personalDebts, receivables }: { show: boolean; personalDebts: number; receivables: number }) {
+type MoneyOwedSectionProps = MoneyPanelToggle & { show: boolean; personalDebts: number; receivables: number };
+
+export function MoneyOwedSection({ show, personalDebts, receivables, open, onOpenChange }: MoneyOwedSectionProps) {
   const state = useVault();
   const editor = useDebtEditor();
   const debts = getDebts(state);
@@ -22,22 +24,24 @@ export function MoneyOwedSection({ show, personalDebts, receivables }: { show: b
   const list = (items: Debt[]) => <DebtList debts={items} show={show} onEdit={editor.edit} onPay={editor.pay} onSettle={editor.settle} onDelete={editor.remove} />;
 
   return (
-    <section id="money-owed" aria-labelledby="owed-heading" className="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-card">
-      <div className="flex min-h-14 items-center gap-3 py-1.5 pr-2 pl-4 md:pl-5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-current/10 text-cat-bill">
-          <HandCoins className="size-4" aria-hidden />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <h2 id="owed-heading" className="text-sm leading-tight font-semibold tracking-tight">
-            Money owed
-          </h2>
-          <CategoryTag type="liability" />
-        </span>
-        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add money owed" onClick={() => editor.add("i-owe")}>
+    <MoneyPanel
+      id="money-owed"
+      label="Money owed"
+      icon={HandCoins}
+      tint="text-cat-bill"
+      summary={owe.length + owedToMe.length > 0 ? `${owe.length + owedToMe.length} pending` : "Nothing pending"}
+      total={owe.length > 0 ? personalDebts : undefined}
+      show={show}
+      tag="liability"
+      open={open}
+      onOpenChange={onOpenChange}
+      action={
+        <Button variant="ghost" className="h-11 px-3 md:h-9" aria-label="Add money owed" onClick={() => editor.add("i-owe")}>
           <Plus aria-hidden />
+          Add
         </Button>
-      </div>
-
+      }
+    >
       <div className="flex items-baseline justify-between gap-3 border-t bg-subtle px-4 py-2 md:px-5">
         <h3 className="text-xs font-medium text-muted-foreground">I owe</h3>
         {owe.length > 0 && <Amount value={personalDebts} show={show} className="text-sm font-semibold whitespace-nowrap" />}
@@ -62,6 +66,6 @@ export function MoneyOwedSection({ show, personalDebts, receivables }: { show: b
         </div>
       )}
       {editor.overlays}
-    </section>
+    </MoneyPanel>
   );
 }

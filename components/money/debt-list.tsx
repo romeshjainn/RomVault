@@ -46,7 +46,7 @@ export function DebtList({ debts, show, onEdit, onPay, onSettle, onDelete, class
               className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{debt.counterparty}</span>
+                <span className="line-clamp-3 text-sm font-medium wrap-break-word sm:line-clamp-1">{debt.counterparty}</span>
                 {(due || debt.note) && (
                   <span className={cn("block truncate text-xs text-muted-foreground", due?.late && "font-medium text-destructive")}>
                     {[due?.text, debt.note].filter(Boolean).join(" · ")}

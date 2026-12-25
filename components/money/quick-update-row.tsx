@@ -62,9 +62,9 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
   }
 
   return (
-    <li className="flex min-h-16 items-center gap-2 px-4 py-2 md:px-5">
+    <li className={cn("flex min-h-16 items-center gap-2 px-4 py-2 md:px-5", entry.source.type === "card" && "max-sm:flex-col max-sm:items-stretch")}>
       <div className="min-w-0 flex-1">
-        <label htmlFor={`quick-${entry.id}`} className="block truncate text-sm font-medium">
+        <label htmlFor={`quick-${entry.id}`} className="line-clamp-3 text-sm font-medium wrap-break-word sm:line-clamp-1">
           {entry.title}
         </label>
         <div id={metaId} className="min-w-0">
@@ -125,7 +125,7 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
           if (!changed) setBefore(entry);
           setBalance(entry, amount, edit);
         }}
-        className={cn("shrink-0 sm:w-56", entry.source.type === "card" ? "w-52" : "w-44")}
+        className={cn("shrink-0 sm:w-56", entry.source.type === "card" ? "w-full" : "w-40")}
       />
     </li>
   );

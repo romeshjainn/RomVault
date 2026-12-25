@@ -86,7 +86,7 @@ export function QuickUpdateView() {
           <p className="truncate text-lg font-semibold tracking-tight">
             <Amount value={summary.hasDues ? summary.net : summary.total} show={show} />
           </p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="text-xs sm:truncate text-muted-foreground">
             {summary.hasDues ? (
               <>
                 Left after dues · <Amount value={summary.total} show={show} /> total money

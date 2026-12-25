@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ChartPie, ChevronRight, Plus } from "lucide-react";
 import type { Holding } from "@/lib/types";
+import { plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { entriesTotal, type MoneyEntry } from "@/lib/money";
 import { useFinance } from "@/lib/finance/use-finance";
@@ -13,14 +14,14 @@ import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { Amount } from "@/components/money/amount";
-import { CategoryTag } from "@/components/money/category-tag";
+import { MoneyPanel, type MoneyPanelToggle } from "@/components/money/money-panel";
 import { MoneyRow } from "@/components/money/money-row";
 import { PfAdjustForm } from "@/components/money/pf-adjust-form";
 import { PfContributionForm } from "@/components/money/pf-contribution-form";
 import { PfDetail } from "@/components/money/pf-detail";
 import { PfForm } from "@/components/money/pf-form";
 
-type PfInvestmentsSectionProps = {
+type PfInvestmentsSectionProps = MoneyPanelToggle & {
   entries: MoneyEntry[];
   show: boolean;
   pf: number;
@@ -34,12 +35,13 @@ type Panel = { mode: "detail" | "form" | "contribution" | "adjust" | null; holdi
 
 const isPf = (entry: MoneyEntry) => entry.source.type === "holding" && entry.source.holding.kind === "pf";
 
-export function PfInvestmentsSection({ entries, show, pf, total, onAddInvestment, onEdit, onDelete }: PfInvestmentsSectionProps) {
+export function PfInvestmentsSection({ entries, show, pf, total, onAddInvestment, onEdit, onDelete, open, onOpenChange }: PfInvestmentsSectionProps) {
   const { holdings, actions } = useVault();
   const finance = useFinance();
   const [panel, setPanel] = useState<Panel>({ mode: null, session: 0 });
   const pfHoldings = holdings.filter((holding) => holding.kind === "pf");
   const investments = entries.filter((entry) => !isPf(entry));
+  const count = pfHoldings.length + investments.length;
   const current = panel.holdingId ? (byId(holdings, panel.holdingId) ?? null) : null;
 
   function openPanel(mode: Panel["mode"], holdingId?: string) {
@@ -75,23 +77,24 @@ export function PfInvestmentsSection({ entries, show, pf, total, onAddInvestment
   }
 
   return (
-    <section id="investments" aria-labelledby="investments-heading" className="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-card">
-      <div className="flex min-h-14 items-center gap-3 py-1.5 pr-2 pl-4 md:pl-5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-current/10 text-cat-card">
-          <ChartPie className="size-4" aria-hidden />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <h2 id="investments-heading" className="text-sm leading-tight font-semibold tracking-tight">
-            PF &amp; investments
-          </h2>
-          <CategoryTag type="asset" />
-        </span>
-        {(pfHoldings.length > 0 || investments.length > 0) && <Amount value={total} show={show} className="text-sm font-semibold whitespace-nowrap" />}
-        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to PF & investments" onClick={onAddInvestment}>
+    <MoneyPanel
+      id="investments"
+      label="PF & investments"
+      icon={ChartPie}
+      tint="text-cat-card"
+      summary={count > 0 ? plural(count, "item") : "None yet"}
+      total={count > 0 ? total : undefined}
+      show={show}
+      tag="asset"
+      open={open}
+      onOpenChange={onOpenChange}
+      action={
+        <Button variant="ghost" className="h-11 px-3 md:h-9" aria-label="Add to PF & investments" onClick={onAddInvestment}>
           <Plus aria-hidden />
+          Add
         </Button>
-      </div>
-
+      }
+    >
       <div className="flex items-baseline justify-between gap-3 border-t bg-subtle px-4 py-2 md:px-5">
         <h3 className="text-xs font-medium text-muted-foreground">Provident fund</h3>
         <span className="flex items-center gap-1">
@@ -165,6 +168,6 @@ export function PfInvestmentsSection({ entries, show, pf, total, onAddInvestment
         balance={current?.amount ?? 0}
         onSubmit={async (input) => current && report(await finance.adjustPf({ holdingId: current.id, ...input }), "PF balance adjusted")}
       />
-    </section>
+    </MoneyPanel>
   );
 }

@@ -58,11 +58,11 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
       >
         <span className="sr-only">Update</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{entry.title}</span>
+          <span className="line-clamp-3 text-sm font-medium wrap-break-word sm:line-clamp-1">{entry.title}</span>
           <EntryMeta entry={entry} show={show} />
         </span>
         <span className="shrink-0 text-right">
-          <Amount value={entry.amount} show={show} surplus={source.type === "card"} className="block text-sm" />
+          <Amount value={entry.amount} show={show} surplus={source.type === "card"} className="block text-sm max-sm:[&>span]:block max-sm:[&>span]:text-xs" />
           {entry.updatedOn && <span className="block text-xs text-muted-foreground">{formatRelative(entry.updatedOn)}</span>}
         </span>
       </button>

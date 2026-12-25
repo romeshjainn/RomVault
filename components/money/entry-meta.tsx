@@ -7,7 +7,7 @@ type EntryMetaProps = { entry: MoneyEntry; show: boolean };
 export function EntryMeta({ entry, show }: EntryMetaProps) {
   const result = entry.source.type === "holding" ? investmentGain(entry.source.holding) : undefined;
   return (
-    <span className="block truncate text-xs text-muted-foreground">
+    <span className="block text-xs sm:truncate text-muted-foreground">
       {entry.note ? (
         <>
           <Amount value={entry.note.amount} show={show} /> {entry.note.label}

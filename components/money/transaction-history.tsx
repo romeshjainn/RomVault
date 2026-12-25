@@ -117,7 +117,7 @@ function TransactionRow({ entry, show, pending }: RowProps) {
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <p className="truncate text-sm font-medium">{entry.title}</p>
           {delta !== undefined && (
-            <span className="text-sm">
+            <span className="ml-auto text-sm whitespace-nowrap">
               {known && (
                 <>
                   <span className="sr-only">{credit ? "plus" : "minus"} </span>
