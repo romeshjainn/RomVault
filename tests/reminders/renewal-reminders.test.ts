@@ -44,10 +44,10 @@ const vehicle = (patch: Partial<Vehicle> = {}): Vehicle => ({
 });
 
 describe("planRenewalReminders", () => {
-  it("uses each document's reminderDays and the expiry day without exposing numbers", () => {
+  it("uses each document's reminderDays, a 7-day notice and the expiry day without exposing numbers", () => {
     const { planned } = planRenewalReminders([doc({ reminderDays: 30 })], [vehicle()], { hour: 9, now });
-    expect(planned.filter((entry) => entry.group === "d1:2026-06-30").map((entry) => localDateIso(new Date(entry.at)))).toEqual(["2026-05-31", "2026-06-30"]);
-    expect(planned).toHaveLength(3);
+    expect(planned.filter((entry) => entry.group === "d1:2026-06-30").map((entry) => localDateIso(new Date(entry.at)))).toEqual(["2026-05-31", "2026-06-23", "2026-06-30"]);
+    expect(planned).toHaveLength(5);
     expect(JSON.stringify(planned.map(({ title, body }) => [title, body]))).not.toMatch(/K1234567|MH04|POL99/);
   });
 

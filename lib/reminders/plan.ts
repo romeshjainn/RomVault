@@ -8,6 +8,7 @@ import { documentExpiry, linkedInsuranceDocument, vehicleName } from "@/lib/vehi
 export const CARD_BILL_SOURCE = "card-bill";
 export const RENEWAL_SOURCE = "renewal";
 export const MAX_RENEWAL_NOTIFICATIONS = 100;
+const FINAL_NOTICE_DAYS = 7;
 
 export type PlannedNotification = {
   key: string;
@@ -146,7 +147,7 @@ export function planRenewalReminders(documents: VaultDocument[], vehicles: Vehic
     if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
     const group = `${item.id}:${item.date}`;
     activeGroups.add(group);
-    for (const daysBefore of new Set([item.window, 0])) {
+    for (const daysBefore of new Set([item.window, Math.min(item.window, FINAL_NOTICE_DAYS), 0])) {
       const at = reminderTime(item.date, daysBefore, hour);
       if (at <= now.getTime()) continue;
       planned.push({
