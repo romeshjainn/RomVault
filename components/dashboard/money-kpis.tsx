@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { FinancialSummary } from "@/lib/money";
+import { trendChange, type FinancialSummary, type TrendPoint } from "@/lib/money";
 import { Amount } from "@/components/money/amount";
+import { Sparkline } from "@/components/finance/sparkline";
 import type { AttentionTone } from "@/components/dashboard/attention-items";
 import type { KpiNote, KpiNotes } from "@/components/dashboard/kpi-notes";
 
 type MoneyKpisProps = {
   summary: Pick<FinancialSummary, "totalMoney" | "cardLiabilities" | "personalDebts"> & Partial<Pick<FinancialSummary, "receivables">>;
   notes?: KpiNotes;
+  trend?: TrendPoint[];
   hasMoney: boolean;
   show: boolean;
   className?: string;
@@ -28,7 +30,7 @@ function toneOf(amount: number, note: KpiNote | undefined) {
   return amount > 0 && note ? valueTone[note.tone] : undefined;
 }
 
-export function MoneyKpis({ summary, notes, hasMoney, show, className }: MoneyKpisProps) {
+export function MoneyKpis({ summary, notes, trend = [], hasMoney, show, className }: MoneyKpisProps) {
   if (!hasMoney) {
     return (
       <section aria-label="Money at a glance" className={className}>
@@ -41,6 +43,7 @@ export function MoneyKpis({ summary, notes, hasMoney, show, className }: MoneyKp
     );
   }
 
+  const change = show ? trendChange(trend, 30) : undefined;
   const receivables = summary.receivables ?? 0;
   const cardsNote = summary.cardLiabilities > 0 ? notes?.cards : undefined;
   const debtsNote = summary.personalDebts > 0 ? notes?.debts : undefined;
@@ -49,7 +52,15 @@ export function MoneyKpis({ summary, notes, hasMoney, show, className }: MoneyKp
     <section aria-label="Money at a glance" className={cn("grid grid-cols-2 gap-2 md:gap-3", className)}>
       <Link href="/money" className={cn(tileClass, "col-span-2")}>
         <span className="text-xs font-medium text-muted-foreground">Total money</span>
-        <Amount value={summary.totalMoney} show={show} className={valueClass} />
+        <span className="flex items-center justify-between gap-3">
+          <Amount value={summary.totalMoney} show={show} className={cn(valueClass, "min-w-0")} />
+          {change && <Sparkline points={trend.map(({ value }, x) => ({ x, y: value }))} className="h-8 w-24 shrink-0" />}
+        </span>
+        {change && (
+          <span className={noteClass}>
+            {change.text && <span className="font-mono text-foreground tabular-nums">{change.text}</span>} {change.period}
+          </span>
+        )}
         {receivables > 0 && (
           <span className={noteClass}>
             + <Amount value={receivables} show={show} /> owed to you

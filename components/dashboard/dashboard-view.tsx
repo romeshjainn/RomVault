@@ -7,7 +7,7 @@ import { useVault } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { getCounts, getExpiringItems, totalItems } from "@/lib/selectors";
 import { getOpenBills } from "@/lib/card-bills";
-import { getFinancialSummary, getMoneySummary } from "@/lib/money";
+import { getFinancialSummary, getMoneySummary, getMoneyTrend } from "@/lib/money";
 import { getDebts } from "@/lib/finance/selectors";
 import { getPasswordHealth } from "@/lib/password-health";
 import { IMPORTANT_DATES_HREF, upcomingReminders } from "@/lib/important-dates";
@@ -76,6 +76,7 @@ export function DashboardView() {
   const [show] = useShowAmounts();
   const billing = useBillActions();
   const { summary, moneySummary } = useMemo(() => ({ summary: getFinancialSummary(state), moneySummary: getMoneySummary(state) }), [state]);
+  const trend = useMemo(() => getMoneyTrend(moneySummary, today), [moneySummary, today]);
   const counts = { ...getCounts(state), "/money": state.holdings.length };
 
   if (totalItems(state) === 0) {
@@ -130,7 +131,7 @@ export function DashboardView() {
       />
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-2 lg:row-start-2">
-        <MoneyKpis summary={summary} notes={kpiNotes} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
+        <MoneyKpis summary={summary} notes={kpiNotes} trend={trend} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
         <QuickActions className="max-lg:order-6" />
       </div>
 

@@ -10,6 +10,7 @@ import {
   getFinancialSummary,
   getMoneyCategoryTotals,
   getMoneySummary,
+  getMoneyTrend,
   resolveMoneyOrder,
   sumMoney,
   type FinancialSummary,
@@ -35,6 +36,7 @@ import { MoneyControls } from "@/components/money/money-controls";
 import { MoneyOwedSection } from "@/components/money/money-owed-section";
 import { PfInvestmentsSection } from "@/components/money/pf-investments-section";
 import { MoneySection } from "@/components/money/money-section";
+import { MoneyTrend } from "@/components/money/money-trend";
 import { SmsSyncStatus } from "@/components/money/sms-sync-status";
 import { TransactionHistory } from "@/components/money/transaction-history";
 import { useMoneyEditor } from "@/components/money/use-money-editor";
@@ -258,6 +260,8 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
               ))}
           </ul>
         )}
+
+        <MoneyTrend points={getMoneyTrend(summary, today)} show={show} hasDues={hasDues} />
 
         {(state.creditCards.length > 0 || tiles.length > 0) && (
           <dl className="mt-3 grid grid-cols-2 gap-2">

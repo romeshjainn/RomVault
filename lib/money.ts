@@ -2,7 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, PiggyBank, TrendingUp, Wallet } from "lucide-react";
 import type { BalanceChange, BankAccount, CreditCard, Debt, DebtDirection, Holding, HoldingKind, MoneyCategoryId, MoneyCountable, Transaction } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
-import { lastChangedOn, toPaise } from "@/lib/balances";
+import { BALANCE_HISTORY_LIMIT, lastChangedOn, toPaise } from "@/lib/balances";
+import { formatInr, formatShortDate, localDateIso } from "@/lib/format";
 import { bankNameOf } from "@/lib/banks";
 import { availableOf, owedOf, surplusOf } from "@/lib/credit-cards";
 import { getDebts } from "@/lib/finance/selectors";
@@ -173,6 +174,54 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
     hasCards: cards.entries.length > 0,
     hasDues: cards.entries.length > 0 || owed > 0,
   };
+}
+
+export const TREND_DAYS = 90;
+
+export type TrendPoint = { date: string; value: number };
+
+function dayBefore(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  return localDateIso(new Date(year, month - 1, day - days));
+}
+
+export function getBalanceTrend(entries: readonly Pick<MoneyEntry, "amount" | "history">[], today: string, days = TREND_DAYS): TrendPoint[] {
+  const tracked = entries.flatMap(({ amount, history }) => {
+    if (amount === undefined) return [];
+    const changes = history
+      .map(({ from, at }) => ({ from, at, day: localDateIso(new Date(at)) }))
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map(({ from, day }) => ({ from, day: day > today ? today : day }));
+    return [{ amount, changes }];
+  });
+  const oldest = tracked.flatMap(({ changes }) => changes.at(-1) ?? []).map(({ day }) => dayBefore(day, 1));
+  if (oldest.length === 0) return [];
+  const complete = tracked.flatMap(({ changes }) => (changes.length >= BALANCE_HISTORY_LIMIT ? changes[changes.length - 1].day : []));
+  const start = [dayBefore(today, days), oldest.sort()[0], ...complete].sort().at(-1)!;
+
+  const points: TrendPoint[] = [];
+  for (let back = days; back >= 0; back--) {
+    const date = dayBefore(today, back);
+    if (date < start) continue;
+    points.push({ date, value: sumMoney(tracked.map(({ amount, changes }) => changes.filter(({ day }) => day > date).at(-1)?.from ?? amount)) });
+  }
+  return points.length > 1 ? points : [];
+}
+
+export function getMoneyTrend({ categories, excluded }: Pick<MoneySummary, "categories" | "excluded">, today: string): TrendPoint[] {
+  const counted = categories.filter(({ id }) => id !== "cards" && !excluded.includes(id as MoneyCountable));
+  return getBalanceTrend(counted.flatMap(({ entries }) => entries), today);
+}
+
+export function trendChange(points: readonly TrendPoint[], days: number) {
+  const last = points.at(-1);
+  if (!last) return undefined;
+  const target = dayBefore(last.date, days);
+  const from = points.find(({ date }) => date === target) ?? points[0];
+  const amount = sumMoney([last.value, -from.value]);
+  const period = from.date === target ? `in ${days} days` : `since ${formatShortDate(from.date)}`;
+  if (amount === 0) return { amount, text: "", period: `No change ${period}` };
+  return { amount, text: `${amount > 0 ? "+" : "−"}${formatInr(Math.abs(amount))}`, period };
 }
 
 export type FinancialSummary = {

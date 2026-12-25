@@ -6,7 +6,8 @@ import { ChevronDown, ClipboardCopy, Plus, Share2, Star, Trash2 } from "lucide-r
 import type { BankAccount, Contact, CreditCard, DebitCard } from "@/lib/types";
 import { bankFace, bankNameOf, banks } from "@/lib/banks";
 import { endingOf, formatDate, lastFour, plural } from "@/lib/format";
-import { bankEntry } from "@/lib/money";
+import { bankEntry, getBalanceTrend, trendChange } from "@/lib/money";
+import { useToday } from "@/lib/use-today";
 import { useVault } from "@/lib/vault-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { DetailBlock } from "@/components/cards/detail-block";
 import { AccountDetail, AccountDetailHeader, EncryptedNote } from "@/components/finance/account-detail";
 import { AddDetailsButton } from "@/components/finance/add-details-button";
 import { isFilled, missingDetailsLabel, type FieldSpec } from "@/components/finance/field-list";
+import { Sparkline } from "@/components/finance/sparkline";
 import { LinkedFace, LinkedRow, LinkedValue } from "@/components/finance/linked-row";
 import { BalanceHistory } from "@/components/money/balance-history";
 import { TransactionHistory } from "@/components/money/transaction-history";
@@ -63,6 +65,9 @@ export function BankAccountDetails({
   const { actions, transactions } = useVault();
   const revealNumber = useCallback(() => actions.reveal("bankAccounts", account.id).then((item) => item?.accountNumber ?? null), [actions, account.id]);
   const face = bankFace(account.bank, account.bankName);
+  const today = useToday();
+  const trend = getBalanceTrend([bankEntry(account)], today);
+  const change = showBalance ? trendChange(trend, 30) : undefined;
 
   const information: FieldSpec[] = [
     {
@@ -129,6 +134,14 @@ export function BankAccountDetails({
           children: (
             <div className="space-y-4">
               <EditableBalance entry={bankEntry(account)} label="Current balance" show={showBalance} />
+              {change && (
+                <div>
+                  <Sparkline points={trend.map(({ value }, x) => ({ x, y: value }))} className="h-10 w-full" />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {change.text && <span className="font-mono text-foreground tabular-nums">{change.text}</span>} {change.period}
+                  </p>
+                </div>
+              )}
               <DetailBlock
                 title="Linked cards"
                 meta={
