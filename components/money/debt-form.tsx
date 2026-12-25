@@ -111,7 +111,7 @@ function DebtFields({ debt, direction: initialDirection, onSave }: DebtFieldsPro
       <FormField id="debt-note" label="Note" optional>
         {(control) => <Input {...control} value={draft.note} onChange={(event) => set({ note: event.target.value })} maxLength={200} autoComplete="off" className={inputClass} />}
       </FormField>
-      {!owe && <p className="text-xs text-muted-foreground">Money owed to you is not counted in Total Money until it is paid back.</p>}
+      {!owe && <p className="text-xs text-muted-foreground">Money owed to you is not counted in total money until it is paid back.</p>}
     </form>
   );
 }

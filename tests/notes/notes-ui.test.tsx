@@ -239,6 +239,38 @@ describe("NotesView editor", () => {
   });
 });
 
+describe("checklist reorder", () => {
+  it("moves items with the arrow buttons and saves the new order", async () => {
+    await mount([note("n1", { title: "Trip", checklist: [{ id: "a", text: "Tickets", done: false }, { id: "b", text: "Hotel", done: false }] })], { initialId: "n1" });
+    await click(buttonByText(dialog(), "Edit"));
+    await click(buttonByText(dialog(), "Reorder"));
+    expect((dialog().querySelector('[aria-label="Move Tickets up"]') as HTMLButtonElement).disabled).toBe(true);
+    await click(dialog().querySelector('[aria-label="Move Hotel up"]'));
+    expect([...dialog().querySelectorAll<HTMLInputElement>("input[data-checklist-text]")].map((input) => input.value)).toEqual(["Hotel", "Tickets"]);
+    expect(dialog().textContent).toContain("Hotel moved to position 1 of 2");
+    await wait(1000);
+    expect([...container.querySelectorAll('article [role="checkbox"]')].map((box) => box.textContent)).toEqual(["Hotel", "Tickets"]);
+  });
+});
+
+describe("filters in the address", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("restores filters from the address and keeps it up to date", async () => {
+    window.history.replaceState(null, "", "/notes#tag=tax");
+    await mount([note("n1", { title: "Receipts", tags: ["tax"] }), note("n2", { title: "Gate code", pinned: true })]);
+    expect(cardTitles()).toEqual(["Receipts"]);
+    expect(window.location.hash).toBe("#tag=tax");
+    expect(container.querySelector('[aria-controls="notes-filter-panel"]')!.textContent).toContain("1 on");
+
+    await click(container.querySelector('[aria-label="Remove tag filter tax"]'));
+    expect(window.location.hash).toBe("");
+    await click([...container.querySelectorAll('[role="radio"]')].find((el) => el.textContent?.startsWith("Pinned"))!);
+    expect(window.location.hash).toBe("#view=pinned");
+    expect(window.location.search).toBe("");
+  });
+});
+
 describe("NotesView list", () => {
   it("toggles checklist items from the list and finds notes by checklist text", async () => {
     await mount([

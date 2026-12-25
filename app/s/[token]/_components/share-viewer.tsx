@@ -12,6 +12,7 @@ import { SharePasswordForm } from "./share-password-form";
 import { ShareStatusPanel, type ShareProblem } from "./share-status-panel";
 import { ShareViewerSkeleton } from "./share-viewer-skeleton";
 import { SharedDocumentCard } from "./shared-document-card";
+import { SharedDocumentNav } from "./shared-document-nav";
 import type { SharedFileState } from "./shared-files";
 
 type Phase =
@@ -208,6 +209,7 @@ export function ShareViewer({ token }: { token: string }) {
       <p className="text-xs text-muted-foreground">
         This is a copy from when the link was created. The sender may have updated these documents since.
       </p>
+      {multiple && <SharedDocumentNav documents={bundle.documents} />}
       {bundle.documents.map((doc) => (
         <SharedDocumentCard
           key={doc.id}

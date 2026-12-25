@@ -7,7 +7,7 @@ import type { Reminder, ReminderRepeat } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { localDateIso, newId, nowIso, plural, todayIso } from "@/lib/format";
-import { ALERT_OPTIONS, applyReminderDraft, MAX_REMINDER_LINKS, missesNotification, reminderDraft, validateReminder, type ReminderDraft, type ReminderErrors } from "@/lib/important-dates";
+import { alertSummary, ALERT_OPTIONS, applyReminderDraft, MAX_REMINDER_LINKS, missesNotification, reminderDraft, validateReminder, type ReminderDraft, type ReminderErrors } from "@/lib/important-dates";
 import { isYearlessDate } from "@/lib/validation/date";
 import { TEXT_LIMITS } from "@/lib/validation/text";
 import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
@@ -162,9 +162,22 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
               <Label htmlFor="reminder-notify" className="text-sm font-medium">
                 Notify me
               </Label>
-              <p id="reminder-notify-hint" aria-live="polite" className={cn("text-xs", missed ? "text-warning" : "text-muted-foreground")}>
-                {missed ? "That time has passed, so you won't get an alert. Choose a later time." : `${draft.time ? "At the time you chose" : "At 9:00 am"}${supported ? "" : ". Alerts arrive on the Vault Android app."}`}
+              <p id="reminder-notify-hint" aria-live="polite" className={cn("text-xs", draft.notify && missed ? "text-warning" : "text-muted-foreground")}>
+                {!draft.notify
+                  ? "No notifications for this item"
+                  : missed
+                    ? "That time has passed, so you won't get an alert. Choose a later time."
+                    : `${alertSummary(draft.alertDays, draft.time)}${supported ? "" : " Alerts arrive on the Vault Android app."}`}
               </p>
+              {!draft.notify && (
+                <button
+                  type="button"
+                  onClick={() => update({ notify: true })}
+                  className="relative rounded-sm text-xs font-medium text-primary underline-offset-4 outline-none after:absolute after:-inset-x-2 after:-inset-y-3.5 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Turn back on
+                </button>
+              )}
             </div>
             <Switch
               id="reminder-notify"

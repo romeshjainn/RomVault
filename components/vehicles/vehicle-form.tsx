@@ -33,7 +33,6 @@ import {
   vehicleFormValues,
   vehicleTextLimits,
   vehicleTypes,
-  type Renewal,
   type VehicleFieldName,
   type VehicleFormErrors,
   type VehicleFormSection,
@@ -53,7 +52,6 @@ type VehicleFormProps = {
   id: string;
   vehicle?: Vehicle;
   nextIndex?: number;
-  focus?: Renewal["key"];
   onSave: (vehicle: Vehicle) => void;
 };
 
@@ -178,14 +176,7 @@ function blankVehicle(type: VehicleType, fuel: FuelType, nextIndex: number): Veh
 
 const NO_NCB = "none";
 
-const renewalFields: Record<Renewal["key"], VehicleFieldName> = {
-  insurance: "insuranceValidTill",
-  puc: "pucValidTill",
-  registration: "registrationValidTill",
-  service: "nextServiceOn",
-};
-
-export function VehicleForm({ id, vehicle: v, nextIndex = 0, focus, onSave }: VehicleFormProps) {
+export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFormProps) {
   const fuelId = useId();
   const ncbId = `${id}-ncb`;
   const formRef = useRef<HTMLFormElement>(null);
@@ -199,7 +190,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, focus, onSave }: Ve
   const [customFields, setCustomFields] = useState<CustomField[]>(v?.customFields ?? []);
   const [errors, setErrors] = useState<VehicleFormErrors>({});
   const [customErrors, setCustomErrors] = useState<Record<string, CustomFieldErrors>>({});
-  const [openSections, setOpenSections] = useState<string[]>(focus === "service" ? ["service"] : []);
+  const [openSections, setOpenSections] = useState<string[]>([]);
   const [edited, setEdited] = useState(false);
   const pendingFocus = useRef(false);
   const changed = useChangedSinceMount({ type, fuel, idv, premium, ncb, customFields });
@@ -207,13 +198,6 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, focus, onSave }: Ve
   const specFields = getSpecFields(type, fuel);
   const electric = fuel === "Electric";
   const today = todayIso();
-
-  useEffect(() => {
-    if (!focus) return;
-    const target = document.getElementById(`${id}-${renewalFields[focus]}`);
-    target?.focus();
-    target?.scrollIntoView?.({ block: "center" });
-  }, [focus, id]);
 
   useEffect(() => {
     if (!pendingFocus.current) return;

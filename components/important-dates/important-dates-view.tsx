@@ -13,13 +13,19 @@ import {
   IMPORTANT_DATES_HREF,
   inReminderFilter,
   matchesReminder,
+  dayStrip,
+  reminderDate,
   reminderFilters,
   reminderStatusIds,
+  upcomingBucket,
+  upcomingBuckets,
   withCompleted,
+  type DayMark,
   type ReminderFilter,
+  type UpcomingBucket,
 } from "@/lib/important-dates";
 import { getExpiringItems } from "@/lib/selectors";
-import { getOpenBills } from "@/lib/card-bills";
+import { billsTotal, getOpenBills, type CardBill } from "@/lib/card-bills";
 import { getDebts } from "@/lib/finance/selectors";
 import { haptic } from "@/lib/haptics";
 import { localDateIso, nowIso, plural } from "@/lib/format";
@@ -34,6 +40,9 @@ import { FormOverlay } from "@/components/common/form-overlay";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { Amount } from "@/components/money/amount";
+import { MonthStrip } from "@/components/important-dates/month-strip";
+import { upcomingRenewals } from "@/components/important-dates/renewals";
 import { dueDebtsByStatus } from "@/components/important-dates/debt-due";
 import { useReceiveSalary } from "@/components/important-dates/salary-received-sheet";
 import { SalarySection } from "@/components/important-dates/salary-section";
@@ -65,6 +74,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const now = useNow();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReminderFilter>("all");
+  const [day, setDay] = useState<string | null>(null);
   const [selected, setSelected] = useState({ id: initialId ?? null, open: Boolean(initialId) });
   const [form, setForm] = useState<{ open: boolean; key: number; editingId?: string; bill?: boolean }>({ open: Boolean(startAdding), key: 0, bill: startAsBill });
   const [link, setLink] = useState({ initialId, startAdding });
@@ -100,19 +110,38 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
 
   useTrackAccess("reminders", selected.id, detailOpen);
 
-  const groups = useMemo(() => groupReminders(reminders.filter((reminder) => matchesReminder(reminder, query) && inReminderFilter(reminder, filter, now)), now), [reminders, query, filter, now]);
+  const todayIso = localDateIso(now);
+  const trimmed = query.trim();
+  const groups = useMemo(
+    () =>
+      groupReminders(
+        reminders.filter((reminder) => matchesReminder(reminder, query) && inReminderFilter(reminder, filter, now) && (!day || reminderDate(reminder, now) === day)),
+        now
+      ),
+    [reminders, query, filter, now, day]
+  );
   const totals = useMemo(() => groupReminders(reminders, now), [reminders, now]);
   const allExpiring = useMemo(() => getExpiringItems(state), [state]);
-  const expiring = expiringInFilter(allExpiring, filter, query);
-  const allCardBills = getOpenBills(state.creditCards, localDateIso(now));
-  const cardBills = cardBillsInFilter(allCardBills, filter, query);
-  const trimmed = query.trim();
+  const renewals = useMemo(() => upcomingRenewals(state), [state]);
+  const expiring = expiringInFilter(allExpiring, filter, query).filter((item) => !day || item.date === day);
+  const unfiltered = filter === "all" && !trimmed && !day;
+  const timeline = unfiltered ? renewals : [];
+  const allCardBills = getOpenBills(state.creditCards, todayIso);
+  const cardBills = cardBillsInFilter(allCardBills, filter, query).filter((bill) => !day || bill.dueDate === day);
   const debts = getDebts(state);
-  const dueDebts = dueDebtsByStatus(debts, localDateIso(now));
+  const dueDebts = dueDebtsByStatus(debts, todayIso);
   const hasDebts = dueDebts.overdue.length + dueDebts.today.length + dueDebts.upcoming.length > 0;
-  const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0 && !hasDebts;
-  const noResults = !isEmpty && !(hasDebts && filter === "all" && !trimmed) && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
-  const allDone = !isEmpty && !trimmed && filter === "all" && totals.completed.length === reminders.length;
+  const marks: DayMark[] = [
+    ...reminders.filter((reminder) => !reminder.completedAt).map((reminder): DayMark => ({ date: reminderDate(reminder, now), kind: reminder.bill ? "bill" : reminder.birthday ? "birthday" : "date" })),
+    ...allCardBills.flatMap((bill): DayMark[] => (bill.dueDate ? [{ date: bill.dueDate, kind: "bill" }] : [])),
+    ...[...dueDebts.today, ...dueDebts.upcoming].map((debt): DayMark => ({ date: debt.dueDate, kind: "bill" })),
+    ...allExpiring.map((item): DayMark => ({ date: item.date, kind: "expiry" })),
+  ];
+  const strip = dayStrip(todayIso, marks);
+  const showStrip = filter === "all" && !trimmed && (Boolean(day) || strip.some((item) => item.count > 0));
+  const isEmpty = reminders.length === 0 && allExpiring.length === 0 && renewals.length === 0 && allCardBills.length === 0 && !hasDebts;
+  const noResults = !isEmpty && !(hasDebts && unfiltered) && expiring.length === 0 && timeline.length === 0 && cardBills.length === 0 && !day && reminderStatusIds.every((status) => groups[status].length === 0);
+  const allDone = !isEmpty && unfiltered && totals.completed.length === reminders.length;
   const counts = { overdue: totals.overdue.length, today: totals.today.length, upcoming: totals.upcoming.length };
   for (const status of ["overdue", "today", "upcoming"] as const) counts[status] += dueDebts[status].length + allCardBills.filter((bill) => cardBillStatus(bill) === status).length;
   const summary = [
@@ -123,6 +152,54 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   ]
     .filter(Boolean)
     .join(" · ");
+
+  function sectionDebts(status: "overdue" | "today" | "upcoming") {
+    if (filter !== "all" || trimmed) return [];
+    return dueDebts[status].filter((debt) => !day || debt.dueDate === day);
+  }
+
+  function billNote(items: Reminder[], bills: CardBill[]) {
+    const { count, total } = billsTotal([...items.filter((reminder) => reminder.bill).map((reminder) => reminder.bill?.amount), ...bills.map((bill) => bill.amount)]);
+    if (count === 0) return undefined;
+    return (
+      <>
+        {plural(count, "bill")}
+        {total > 0 && (
+          <>
+            {" · "}
+            <Amount value={total} show={showAmounts} />
+          </>
+        )}
+      </>
+    );
+  }
+
+  function section(status: (typeof reminderStatusIds)[number], bucket?: UpcomingBucket) {
+    const inBucket = (date: string | undefined) => !bucket || (date ? upcomingBucket(date, todayIso) : "later") === bucket;
+    const items = groups[status].filter((reminder) => inBucket(reminderDate(reminder, now)));
+    const bills = cardBills.filter((bill) => cardBillStatus(bill) === status && inBucket(bill.dueDate));
+    return (
+      <ReminderSection
+        key={bucket ?? status}
+        status={status}
+        id={bucket ? `upcoming-${bucket}` : undefined}
+        label={bucket ? upcomingBuckets[bucket] : undefined}
+        note={bucket ? billNote(items, bills) : undefined}
+        reminders={items}
+        now={now}
+        forceOpen={Boolean(trimmed || day)}
+        onOpen={(reminder) => setSelected({ id: reminder.id, open: true })}
+        onToggle={toggle}
+        onEdit={(reminder) => openForm(reminder.id)}
+        onDelete={requestDelete}
+        debts={status === "completed" ? undefined : sectionDebts(status).filter((debt) => inBucket(debt.dueDate))}
+        cardBills={bills}
+        onMarkPaid={billing.onMarkPaid}
+        onAddBill={billing.onAddBill}
+        show={showAmounts}
+      />
+    );
+  }
 
   function openForm(editingId?: string) {
     if (editingId && reminders.find((reminder) => reminder.id === editingId)?.salary) {
@@ -196,7 +273,10 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
             <Input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setDay(null);
+              }}
               placeholder="Search bills and dates"
               aria-label="Search bills and dates"
               autoComplete="off"
@@ -219,12 +299,20 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         {!isEmpty && (
           <div role="group" aria-label="Filter" className="flex gap-2 overflow-x-auto pb-1">
             {(Object.keys(reminderFilters) as ReminderFilter[]).map((id) => (
-              <FilterChip key={id} active={filter === id} onClick={() => setFilter(id)}>
+              <FilterChip
+                key={id}
+                active={filter === id}
+                onClick={() => {
+                  setFilter(id);
+                  setDay(null);
+                }}
+              >
                 {reminderFilters[id]}
               </FilterChip>
             ))}
           </div>
         )}
+        {showStrip && <MonthStrip days={strip} selected={day} onSelect={setDay} />}
       </div>
 
       {isEmpty ? (
@@ -251,7 +339,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </EmptyState>
       ) : (
         <>
-          {filter === "all" && !trimmed && (!receiving.salary || isSalaryInView(receiving.salary)) && (
+          {unfiltered && (!receiving.salary || isSalaryInView(receiving.salary)) && (
             <SalarySection
               salary={receiving.salary}
               configured={reminders.some((reminder) => reminder.salary)}
@@ -263,26 +351,16 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
             />
           )}
           {allDone && !hasDebts && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
-          {reminderStatusIds.map((status) => (
-            <Fragment key={status}>
-              {status === "upcoming" && <ExpiringSection items={expiring} />}
-              <ReminderSection
-                status={status}
-                reminders={groups[status]}
-                now={now}
-                forceOpen={Boolean(trimmed)}
-                onOpen={(reminder) => setSelected({ id: reminder.id, open: true })}
-                onToggle={toggle}
-                onEdit={(reminder) => openForm(reminder.id)}
-                onDelete={requestDelete}
-                debts={filter === "all" && !trimmed && status !== "completed" ? dueDebts[status] : undefined}
-                cardBills={cardBills.filter((bill) => cardBillStatus(bill) === status)}
-                onMarkPaid={billing.onMarkPaid}
-                onAddBill={billing.onAddBill}
-                show={showAmounts}
-              />
-            </Fragment>
-          ))}
+          {reminderStatusIds.map((status) =>
+            status === "upcoming" ? (
+              <Fragment key={status}>
+                <ExpiringSection items={expiring} timeline={timeline} />
+                {(Object.keys(upcomingBuckets) as UpcomingBucket[]).map((bucket) => section(status, bucket))}
+              </Fragment>
+            ) : (
+              section(status)
+            )
+          )}
         </>
       )}
 

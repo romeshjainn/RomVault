@@ -21,6 +21,11 @@ describe("navigation", () => {
     expect(hrefs(orderedModules)).toEqual(expect.arrayContaining(["/notes/dates", "/shared"]));
   });
 
+  it("gives each money screen its own tint", () => {
+    const tints = ["/money", "/bank-accounts", "/debit-cards", "/credit-cards"].map((href) => getNavItem(href)?.tint);
+    expect(new Set(tints).size).toBe(4);
+  });
+
   it("marks only the most specific item active", () => {
     expect(isActivePath("/notes/dates", "/notes/dates")).toBe(true);
     expect(isActivePath("/notes/dates", "/notes")).toBe(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Ellipsis, Pencil, Star, Trash2 } from "lucide-react";
+import { BadgeCheck, Copy, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -33,7 +33,7 @@ export function ContactRowMenu({ name, onCopy, onMakePrimary, onEdit, onDelete }
         </DropdownMenuItem>
         {onMakePrimary && (
           <DropdownMenuItem onSelect={onMakePrimary}>
-            <Star aria-hidden />
+            <BadgeCheck aria-hidden />
             Make primary
           </DropdownMenuItem>
         )}

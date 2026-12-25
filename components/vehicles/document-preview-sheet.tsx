@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Expand, FileUp, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { Download, Expand, FileUp, Loader2, Pencil, Share2, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentFile, VehicleDocument } from "@/lib/types";
 import { formatDate, formatFileSize, getExpiryStatus, plural } from "@/lib/format";
@@ -26,6 +26,7 @@ type DocumentPreviewSheetProps = {
   onOpenChange: (open: boolean) => void;
   onReplaced: (document: VehicleDocument, file: DocumentFile) => void;
   onEdit: (document: VehicleDocument) => void;
+  onShare: (document: VehicleDocument) => void;
   onDelete: (document: VehicleDocument) => void;
 };
 
@@ -38,6 +39,7 @@ export function DocumentPreviewSheet({
   onOpenChange,
   onReplaced,
   onEdit,
+  onShare,
   onDelete,
 }: DocumentPreviewSheetProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -111,6 +113,16 @@ export function DocumentPreviewSheet({
             onClick={() => (replacing ? replacer.cancel() : inputRef.current?.click())}
           >
             {replacing ? <X aria-hidden /> : <FileUp aria-hidden />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Share ${document.title}`}
+            disabled={deleting || replacing}
+            className="size-11 text-muted-foreground md:size-9"
+            onClick={() => onShare(document)}
+          >
+            <Share2 aria-hidden />
           </Button>
           <Button
             variant="ghost"

@@ -19,6 +19,11 @@ export const NOTE_FORM_ID = "note-form";
 
 export const noteFieldId = (field: keyof NoteDraftErrors) => `note-field-${field}`;
 
+function lengthHint(value: string, limit: number) {
+  const length = charCount(value);
+  return length > limit * 0.9 ? `${length.toLocaleString("en-IN")} / ${limit.toLocaleString("en-IN")} characters` : undefined;
+}
+
 type NoteFormProps = {
   draft: NoteDraft;
   errors: NoteDraftErrors;
@@ -52,7 +57,6 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
     .filter((category) => !sameCategory(category, draft.category) && category.toLowerCase().includes(draft.category.trim().toLowerCase()))
     .slice(0, 6);
   const previewUrl = isLink ? normalizeUrl(draft.url) : undefined;
-  const contentLength = charCount(draft.content);
 
   function addTag(raw: string) {
     if (!normalizeTag(raw)) {
@@ -144,14 +148,14 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
         id={ids.title}
         label="Title"
         optional
-        hint={isLink ? "Uses the site name if left empty" : "Uses the first line if left empty"}
+        hint={lengthHint(draft.title, NOTE_LIMITS.title) ?? (isLink ? "Uses the site name if left empty" : "Uses the first line if left empty")}
         error={errors.title}
       >
         {(control) => (
           <Input
             {...control}
             value={draft.title}
-            maxLength={NOTE_LIMITS.title * 2}
+            maxLength={NOTE_LIMITS.title}
             onChange={(event) => onChange({ title: event.target.value })}
             placeholder="Give it a short name"
             autoComplete="off"
@@ -165,7 +169,7 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
         id={ids.content}
         label={isLink ? "Why you saved it" : "Note"}
         optional
-        hint={contentLength > NOTE_LIMITS.content * 0.9 ? `${contentLength.toLocaleString("en-IN")} / ${NOTE_LIMITS.content.toLocaleString("en-IN")} characters` : "Links you type become clickable"}
+        hint={lengthHint(draft.content, NOTE_LIMITS.content) ?? "Links open with a tap. Use **bold**, and start lines with - or 1. for lists."}
         error={errors.content}
       >
         {(control) => (
@@ -186,12 +190,12 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
         <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta={moreMeta}>
           <div className="space-y-4">
             <div className="space-y-2">
-              <FormField id={ids.category} label="Category" optional hint="Group related notes, like Home or Travel" error={errors.category}>
+              <FormField id={ids.category} label="Category" optional hint={lengthHint(draft.category, NOTE_LIMITS.category) ?? "Group related notes, like Home or Travel"} error={errors.category}>
                 {(control) => (
                   <Input
                     {...control}
                     value={draft.category}
-                    maxLength={NOTE_LIMITS.category * 2}
+                    maxLength={NOTE_LIMITS.category}
                     onChange={(event) => onChange({ category: event.target.value })}
                     placeholder="e.g. Home"
                     autoComplete="off"
@@ -273,12 +277,12 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
             </div>
 
             {isLink && (
-              <FormField id={ids.siteName} label="Site name" optional hint="Shown instead of the address" error={errors.siteName}>
+              <FormField id={ids.siteName} label="Site name" optional hint={lengthHint(draft.siteName, NOTE_LIMITS.siteName) ?? "Shown instead of the address"} error={errors.siteName}>
                 {(control) => (
                   <Input
                     {...control}
                     value={draft.siteName}
-                    maxLength={NOTE_LIMITS.siteName * 2}
+                    maxLength={NOTE_LIMITS.siteName}
                     onChange={(event) => onChange({ siteName: event.target.value })}
                     placeholder={previewUrl ? domainOf(previewUrl) : "e.g. Income Tax portal"}
                     autoComplete="off"

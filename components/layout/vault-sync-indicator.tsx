@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { plural } from "@/lib/format";
 import { useVaultSync, type ConflictNotice } from "@/lib/vault-store";
+import { SyncReviewList } from "@/components/layout/sync-review-list";
 import { SyncStatus } from "@/components/layout/sync-status";
 import { useSignInAgain } from "@/components/offline/session-ended";
 
@@ -27,6 +28,8 @@ export function conflictNoticeText(notices: readonly ConflictNotice[]): { title:
 export function VaultSyncIndicator() {
   const { phase, status, undecryptable, conflicts, recentConflicts, syncNow } = useVaultSync();
   const { signInAgain } = useSignInAgain();
+  const [dismissedConflicts, setDismissedConflicts] = useState<readonly ConflictNotice[]>([]);
+  const [dismissedUnreadable, setDismissedUnreadable] = useState(0);
   const reported = useRef(0);
   const reportedConflicts = useRef(conflicts ?? 0);
 
@@ -52,9 +55,21 @@ export function VaultSyncIndicator() {
 
   if (phase !== "ready") return null;
 
+  const openConflicts = (recentConflicts ?? []).filter((notice) => !dismissedConflicts.includes(notice));
+  const unreadable = undecryptable > dismissedUnreadable ? undecryptable : 0;
+
   return (
     <SyncStatus
       status={status}
+      reviewCount={openConflicts.length + (unreadable > 0 ? 1 : 0)}
+      review={
+        <SyncReviewList
+          conflicts={openConflicts}
+          unreadable={unreadable}
+          onDismissConflict={(notice) => setDismissedConflicts((current) => [...current, notice])}
+          onDismissUnreadable={() => setDismissedUnreadable(undecryptable)}
+        />
+      }
       onSessionEnded={signInAgain}
       onRetry={() =>
         syncNow().catch(() => toast.error("Sync didn't finish", { description: "Check your connection and try again." }))

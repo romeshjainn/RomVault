@@ -59,7 +59,7 @@ export function NotesToolbar({
   onCategoryChange,
 }: NotesToolbarProps) {
   const [panelOpen, setPanelOpen] = useState(false);
-  const activeCount = [type !== "all", sort !== "updated", view === "archived"].filter(Boolean).length;
+  const activeCount = [type !== "all", sort !== "updated", view === "archived", activeCategory !== null, activeTag !== null].filter(Boolean).length;
 
   return (
     <div className="space-y-2">
@@ -120,7 +120,7 @@ export function NotesToolbar({
           </Button>
         )}
 
-        {view === "archived" && (
+        {view === "archived" && !panelOpen && (
           <Button variant="secondary" onClick={() => onViewChange("all")} aria-label="Stop showing archived notes" className="h-11 gap-1 px-3 md:h-9">
             Archived
             <X aria-hidden />

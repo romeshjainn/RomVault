@@ -20,6 +20,7 @@ import { displayShareUrl, isUrgentAt, remainingFractionAt, toLocalIso, type Shar
 type ShareDetailSheetProps = {
   view: ShareView | null;
   documents: VaultDocument[];
+  hrefs?: Record<string, string>;
   now: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -75,7 +76,7 @@ function editedAfter(doc: VaultDocument, sharedAt: string) {
   return Number.isFinite(updated) && Number.isFinite(shared) && updated > shared + 1000;
 }
 
-export function ShareDetailSheet({ view, documents, now, open, onOpenChange, onRevoke }: ShareDetailSheetProps) {
+export function ShareDetailSheet({ view, documents, hrefs, now, open, onOpenChange, onRevoke }: ShareDetailSheetProps) {
   if (!view) return null;
 
   const { share, meta } = view;
@@ -159,7 +160,7 @@ export function ShareDetailSheet({ view, documents, now, open, onOpenChange, onR
                 return (
                   <li key={doc.id}>
                     <Link
-                      href={hrefForItem({ collection: "documents", id: doc.id })}
+                      href={hrefs?.[doc.id] ?? hrefForItem({ collection: "documents", id: doc.id })}
                       onClick={() => onOpenChange(false)}
                       className="flex min-h-12 items-center gap-3 px-3.5 py-2.5 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >

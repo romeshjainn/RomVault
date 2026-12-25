@@ -50,7 +50,7 @@ vi.mock("@/lib/vault-store", async () => {
   return {
     useVault: () => {
       const state = useSyncExternalStore(vault.subscribe, vault.get, vault.get);
-      return { ...state, preferences: { maskByDefault: true }, actions: vault.actions };
+      return { vehicles: [], ...state, preferences: { maskByDefault: true }, actions: vault.actions };
     },
   };
 });
@@ -187,7 +187,7 @@ describe("ShareDocumentSheet", () => {
   async function renderSheet() {
     await act(async () =>
       root.render(
-        <ShareDocumentSheet documents={[doc]} open onOpenChange={() => undefined} onRevoke={() => undefined} />
+        <ShareDocumentSheet documents={[doc]} open onOpenChange={() => undefined} />
       )
     );
     await flush();
@@ -275,7 +275,7 @@ describe("ShareDocumentSheet", () => {
           documents={[{ ...doc, files: [uploadedA, uploadedB, pendingFile] }]}
           open
           onOpenChange={() => undefined}
-          onRevoke={() => undefined}
+         
         />
       )
     );
@@ -298,7 +298,7 @@ describe("ShareDocumentSheet", () => {
   it("rejects custom dates outside 1 hour to 90 days and focuses the date", async () => {
     mocks.fetchOwnerShares.mockResolvedValue([]);
     await renderSheet();
-    click(document.body.querySelector('[aria-label="Custom date"]')!);
+    click(buttonByText("Custom…"));
     const date = input("share-expiry");
     click(buttonByText("Create link"));
     await flush();
@@ -386,4 +386,23 @@ describe("SharedView", () => {
     await flush();
     expect(body()).not.toContain("Showing what's saved in your vault.");
   });
+
+  it("starts a new link from here by picking documents", async () => {
+    mocks.fetchOwnerShares.mockResolvedValue([serverShare()]);
+    await renderView();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"], now: NOW });
+    click(buttonByText("Choose documents"));
+    click(buttonByText("Continue"));
+    expect(body()).toContain("Choose at least one document.");
+    click(document.body.querySelector('[role="dialog"] input[type="checkbox"]')!);
+    click(buttonByText("Continue"));
+    await act(async () => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(body()).toContain("Share Test Aadhaar");
+    expect(body()).toContain("1 active link for this document");
+    expect(document.body.querySelector('a[href="/shared?id=s-1"]')).toBeTruthy();
+    expect(buttonByText("Create link")).toBeTruthy();
+  });
 });
+

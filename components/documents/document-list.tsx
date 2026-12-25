@@ -18,6 +18,7 @@ type DocumentListProps = {
   layout: DocumentListLayout;
   vehicleAlerts?: ExpiringItem[];
   selectedIds?: string[];
+  offlineIds?: ReadonlySet<string>;
   onOpen: (id: string) => void;
   onAction: (id: string, action: DocumentAction) => void;
   onAddToSet: (set: string) => void;
@@ -36,7 +37,7 @@ export function attentionEntries(documents: VaultDocument[], vehicleAlerts: Expi
   return [...docs, ...vehicles].map((entry, index) => ({ entry, index })).sort((a, b) => a.entry.days - b.entry.days || a.index - b.index).map(({ entry }) => entry);
 }
 
-export function DocumentList({ documents, layout, vehicleAlerts = [], selectedIds, onOpen, onAction, onAddToSet }: DocumentListProps) {
+export function DocumentList({ documents, layout, vehicleAlerts = [], selectedIds, offlineIds, onOpen, onAction, onAddToSet }: DocumentListProps) {
   const [openSets, setOpenSets] = useState<string[]>([]);
 
   const row = (doc: VaultDocument) => (
@@ -44,6 +45,7 @@ export function DocumentList({ documents, layout, vehicleAlerts = [], selectedId
       key={doc.id}
       document={doc}
       selection={selectedIds && (selectedIds.includes(doc.id) ? "selected" : "unselected")}
+      offline={offlineIds?.has(doc.id)}
       onOpen={() => onOpen(doc.id)}
       onAction={(action) => onAction(doc.id, action)}
     />

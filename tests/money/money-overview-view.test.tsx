@@ -116,7 +116,7 @@ describe("money selectors", () => {
     expect(debtProgress(debt, [repay])).toEqual({ paid: 6000, total: 10000 });
     expect(debtProgress(debt, [])).toBeUndefined();
     expect(investmentGain({ amount: 110, invested: 100 })).toEqual({ gain: 10, percent: 10 });
-    expect(monthlyBankFlow([repay, transfer], "2026-12-22").at(-1)).toEqual({ month: "2026-12", moneyIn: 0, moneyOut: 6000 });
+    expect(monthlyBankFlow([repay, transfer], "2026-12-22").at(-1)).toEqual({ month: "2026-12", moneyIn: 0, moneyOut: 6000, net: -6000 });
   });
 
   it("confirms a balance without adding history", () => {

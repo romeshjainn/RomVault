@@ -23,7 +23,6 @@ vi.mock("@/lib/sharing/client", async (importOriginal) => ({
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
 const { VehicleLinkedPapers } = await import("@/components/vehicles/vehicle-linked-papers");
-const { VehicleForm } = await import("@/components/vehicles/vehicle-form");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,15 +127,5 @@ describe("papers opened from a vehicle", () => {
     await clickButton(dialog("My licence")!, "Share");
     await waitFor(() => dialog("Share My licence"));
     expect(dialog("Share My licence")!.textContent).toContain("Create link");
-  });
-});
-
-describe("VehicleForm focus", () => {
-  it.each([
-    ["insurance", "f-insuranceValidTill"],
-    ["service", "f-nextServiceOn"],
-  ] as const)("starts on the %s date when opened from its renewal tile", async (focus, id) => {
-    await render(<VehicleForm id="f" focus={focus} onSave={() => undefined} />);
-    expect(document.activeElement?.id).toBe(id);
   });
 });

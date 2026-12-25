@@ -27,7 +27,7 @@ export function fieldControlProps(
 
 export function FieldLabel({ optional, className, children, ...props }: React.ComponentProps<typeof Label> & { optional?: boolean }) {
   return (
-    <Label className={cn("text-xs font-medium text-muted-foreground", className)} {...props}>
+    <Label className={cn("text-sm font-medium text-foreground md:text-xs md:text-muted-foreground", className)} {...props}>
       {children}
       {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
     </Label>

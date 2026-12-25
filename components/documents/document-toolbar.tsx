@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowDownUp, FileStack, Link2, ListChecks, ScanLine, Search, Tag, Upload, X } from "lucide-react";
+import { ArrowDownUp, FileStack, ListChecks, MoreHorizontal, ScanLine, Search, Tag, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentTypeId } from "@/lib/types";
 import { documentSortLabels, type DocumentSort } from "@/lib/document-types";
@@ -80,9 +79,33 @@ export function DocumentToolbar({
           <Upload aria-hidden />
           Upload
         </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Tools" className="size-12 shrink-0 rounded-xl bg-card shadow-card md:hidden">
+              <MoreHorizontal aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onScan} className="min-h-11">
+              <ScanLine aria-hidden />
+              Scan document
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onImageToPdf} className="min-h-11">
+              <FileStack aria-hidden />
+              Image to PDF
+            </DropdownMenuItem>
+            {total > 0 && (
+              <DropdownMenuItem onSelect={() => onSelectingChange(!selecting)} className="min-h-11">
+                <ListChecks aria-hidden />
+                {selecting ? "Done selecting" : "Select"}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", (total < 2 && tags.length === 0) && "max-md:hidden")}>
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
           {total > 0 && (
             <>
@@ -90,9 +113,7 @@ export function DocumentToolbar({
                 <Select value={sort} onValueChange={(value) => onSortChange(value as DocumentSort)}>
                   <SelectTrigger aria-label={`Sort by ${documentSortLabels[sort].toLowerCase()}`} size="sm" className={controlClass}>
                     <ArrowDownUp className="text-muted-foreground" aria-hidden />
-                    <span className="max-sm:sr-only">
-                      <SelectValue />
-                    </span>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="start">
                     {(Object.keys(documentSortLabels) as DocumentSort[]).map((key) => (
@@ -112,9 +133,7 @@ export function DocumentToolbar({
                     className={cn(controlClass, tag !== ALL_TAGS && "border-primary text-primary")}
                   >
                     <Tag className={tag !== ALL_TAGS ? "text-primary" : "text-muted-foreground"} aria-hidden />
-                    <span className="max-sm:sr-only">
-                      <SelectValue />
-                    </span>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="start">
                     <SelectItem value={ALL_TAGS}>All tags</SelectItem>
@@ -130,29 +149,6 @@ export function DocumentToolbar({
           )}
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" aria-label="Scan or make a PDF" className="h-11 shrink-0 bg-card px-3 md:hidden">
-              <ScanLine aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onScan} className="min-h-11">
-              <ScanLine aria-hidden />
-              Scan document
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onImageToPdf} className="min-h-11">
-              <FileStack aria-hidden />
-              Image to PDF
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="min-h-11">
-              <Link href="/shared">
-                <Link2 aria-hidden />
-                Shared links
-              </Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <Button variant="outline" onClick={onScan} aria-label="Scan document" className="h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9">
           <ScanLine aria-hidden />
           <span className="max-sm:sr-only">Scan</span>
@@ -161,19 +157,13 @@ export function DocumentToolbar({
           <FileStack aria-hidden />
           <span className="max-sm:sr-only">Image to PDF</span>
         </Button>
-        <Button variant="outline" asChild className="h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9">
-          <Link href="/shared" aria-label="Shared links">
-            <Link2 aria-hidden />
-            <span className="max-sm:sr-only">Shared links</span>
-          </Link>
-        </Button>
         {total > 0 && (
           <Button
             variant="outline"
             onClick={() => onSelectingChange(!selecting)}
             aria-pressed={selecting}
             aria-label={selecting ? "Done selecting" : "Select documents"}
-            className={cn("h-11 shrink-0 bg-card px-3 md:h-9", selecting && "border-primary text-primary hover:text-primary")}
+            className={cn("h-11 shrink-0 bg-card px-3 max-md:hidden md:h-9", selecting && "border-primary text-primary hover:text-primary")}
           >
             <ListChecks aria-hidden />
             <span className="max-sm:sr-only">{selecting ? "Done" : "Select"}</span>

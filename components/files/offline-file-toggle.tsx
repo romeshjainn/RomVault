@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleCheck, CloudDownload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadAttachmentCiphertext } from "@/lib/files/attachments";
@@ -8,12 +8,14 @@ import type { DocumentFile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { fileErrorMessage } from "@/components/files/file-errors";
+import { notifyOfflineChanged, offlineRevision, subscribeOffline } from "@/components/files/offline-changes";
 import { useFilesContext } from "@/components/files/use-files-context";
 
 export function OfflineFileToggle({ file }: { file: DocumentFile }) {
   const { cache, userId, supabase } = useFilesContext();
   const [state, setState] = useState<"unknown" | "online" | "saving" | "offline">("unknown");
   const attachment = storedFileRef(file);
+  const revision = useSyncExternalStore(subscribeOffline, offlineRevision, offlineRevision);
 
   useEffect(() => {
     if (!cache) return;
@@ -25,7 +27,7 @@ export function OfflineFileToggle({ file }: { file: DocumentFile }) {
     return () => {
       active = false;
     };
-  }, [cache, file.id]);
+  }, [cache, file.id, revision]);
 
   if (!cache || !userId || !attachment || state === "unknown") return null;
 
@@ -44,6 +46,7 @@ export function OfflineFileToggle({ file }: { file: DocumentFile }) {
     try {
       await downloadAttachmentCiphertext({ attachment, userId, supabase, cache });
       setState((await cache.get(file.id)) ? "offline" : "online");
+      notifyOfflineChanged();
     } catch (error) {
       setState("online");
       toast.error(fileErrorMessage(error));

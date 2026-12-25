@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { CustomField, ItemRef, LinkableCollection } from "@/lib/types";
+import type { CustomField, LinkableCollection } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
 import {
   LINKABLE_COLLECTIONS,
@@ -16,19 +16,24 @@ import { bankNameOf } from "@/lib/banks";
 import { hostOf } from "@/lib/credentials";
 import { getDocumentType } from "@/lib/document-types";
 import { lastFour } from "@/lib/format";
+import { extraSearchItems, type ExtraCollection } from "@/components/layout/vault-search-extras";
 
-type Field = {
+export type SearchField = {
   text: string | undefined;
   weight: number;
   label?: string;
   snippet?: boolean;
   private?: boolean;
   compact?: boolean;
+  amount?: number;
 };
+
+type Field = SearchField;
+
+export type SearchCollection = LinkableCollection | ExtraCollection;
 
 export type SearchResult = {
   key: string;
-  ref: ItemRef;
   title: string;
   subtitle: string;
   href: string;
@@ -39,7 +44,7 @@ export type SearchResult = {
 };
 
 export type SearchResultGroup = {
-  collection: LinkableCollection;
+  collection: SearchCollection;
   heading: string;
   results: SearchResult[];
 };
@@ -60,6 +65,33 @@ export function searchTokens(query: string) {
     .split(/\s+/)
     .map((token) => token.trim())
     .filter(Boolean);
+}
+
+const PREFIXES: Record<string, readonly SearchCollection[]> = {
+  card: ["debitCards", "creditCards"],
+  doc: ["documents"],
+  pw: ["credentials"],
+};
+
+export type SearchQuery = { tokens: string[]; tags: string[]; collections?: readonly SearchCollection[] };
+
+export function parseSearch(query: string): SearchQuery {
+  const trimmed = query.trim();
+  const prefix = /^(card|doc|pw):/i.exec(trimmed);
+  const words = searchTokens(prefix ? trimmed.slice(prefix[0].length) : trimmed);
+  return {
+    tokens: words.filter((word) => !word.startsWith("#")),
+    tags: words.filter((word) => word.startsWith("#")).map((word) => word.slice(1)),
+    ...(prefix ? { collections: PREFIXES[prefix[1].toLowerCase()] } : {}),
+  };
+}
+
+export function isScopedSearch({ tags, collections }: SearchQuery) {
+  return tags.length > 0 || collections !== undefined;
+}
+
+function matchesTags(item: { tags?: string[] }, wanted: string[]) {
+  return wanted.every((tag) => item.tags?.some((own) => normalizeSearch(own).startsWith(tag)));
 }
 
 function customFieldEntries(fields: CustomField[] | undefined): Field[] {
@@ -198,6 +230,10 @@ function indexFields(fields: Field[]): Indexed[] {
 }
 
 function fieldMatches(entry: Indexed, token: string) {
+  if (entry.field.amount !== undefined) {
+    const digits = token.replace(/[₹,]/g, "");
+    return digits.length > 1 && String(entry.field.amount).startsWith(digits);
+  }
   if (entry.normalized.includes(token)) return true;
   return Boolean(entry.field.compact) && compactText(token).length > 0 && entry.compacted.includes(compactText(token));
 }
@@ -209,77 +245,80 @@ function describeMatch(entry: Indexed, token: string, masked: boolean) {
   return `${field.label}: ${snippetOf(field.text ?? "", token)}`;
 }
 
+type Candidate = Omit<SearchResult, "match" | "score"> & { fields: SearchField[]; related?: SearchField[] };
+
+function scoreCandidate({ fields, related = [], ...result }: Candidate, tokens: string[], masked: boolean): SearchResult | null {
+  const primary = indexFields([
+    { text: result.title, weight: 10 },
+    { text: result.subtitle, weight: 4 },
+  ]);
+  const all = [...primary, ...indexFields(fields), ...indexFields(related)];
+
+  let score = 0;
+  let match: string | undefined;
+
+  for (const token of tokens) {
+    let best: Indexed | undefined;
+    for (const entry of all) {
+      if (fieldMatches(entry, token) && (!best || entry.field.weight > best.field.weight)) best = entry;
+    }
+    if (!best) return null;
+    score += best.field.weight;
+    if (!primary.includes(best)) match ??= describeMatch(best, token, masked);
+  }
+
+  if (tokens.length > 0) {
+    const normalizedTitle = normalizeSearch(result.title);
+    const phrase = tokens.join(" ");
+    if (normalizedTitle === phrase) score += 20;
+    else if (normalizedTitle.startsWith(phrase)) score += 12;
+    else if (normalizedTitle.split(/\s+/).some((word) => word.startsWith(tokens[0]))) score += 4;
+  }
+
+  return { ...result, match, score };
+}
+
 export function searchVault(state: VaultState, query: string, { masked = false, limitPerGroup = 10 }: SearchOptions = {}): SearchResultGroup[] {
-  const tokens = searchTokens(query);
-  if (tokens.length === 0) return [];
+  const search = parseSearch(query);
+  const { tokens, tags, collections } = search;
+  if (tokens.length === 0 && !isScopedSearch(search)) return [];
   const relations = buildRelationIndex(state);
   const groups: SearchResultGroup[] = [];
 
+  const addGroup = (collection: SearchCollection, heading: string, candidates: Candidate[]) => {
+    const results = candidates.flatMap((candidate) => scoreCandidate(candidate, tokens, masked) ?? []);
+    if (results.length === 0) return;
+    results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+    groups.push({ collection, heading, results: results.slice(0, limitPerGroup) });
+  };
+
   for (const collection of LINKABLE_COLLECTIONS) {
+    if (collections && !collections.includes(collection)) continue;
     const meta = collectionMeta[collection];
-    const results: SearchResult[] = [];
+    const items = (state[collection] as LinkableItem[]).filter((item) => tags.length === 0 || matchesTags(item as { tags?: string[] }, tags));
+    addGroup(
+      collection,
+      meta.label,
+      items.map((item) => {
+        const ref = { collection, id: item.id };
+        return {
+          key: refKey(ref),
+          ...describeItem(state, collection, item),
+          href: hrefForItem(ref),
+          icon: meta.icon,
+          tint: meta.tint,
+          fields: fieldsFor(state, collection, item),
+          related: relatedOf(relations, ref).flatMap((relation) => {
+            const described = describeRef(state, relation.ref);
+            return described ? [{ text: described.title, weight: 1, label: "Related to", snippet: true }] : [];
+          }),
+        };
+      })
+    );
+  }
 
-    for (const item of state[collection] as LinkableItem[]) {
-      const ref = { collection, id: item.id };
-      const { title, subtitle } = describeItem(state, collection, item);
-      const primary = indexFields([
-        { text: title, weight: 10 },
-        { text: subtitle, weight: 4 },
-      ]);
-      const secondary = indexFields(fieldsFor(state, collection, item));
-      const related = indexFields(
-        relatedOf(relations, ref).flatMap((relation) => {
-          const described = describeRef(state, relation.ref);
-          return described ? [{ text: described.title, weight: 1, label: "Related to", snippet: true }] : [];
-        })
-      );
-      const all = [...primary, ...secondary, ...related];
-
-      let score = 0;
-      let match: string | undefined;
-      let matchedOutsidePrimary = false;
-      let complete = true;
-
-      for (const token of tokens) {
-        let best: Indexed | undefined;
-        for (const entry of all) {
-          if (fieldMatches(entry, token) && (!best || entry.field.weight > best.field.weight)) best = entry;
-        }
-        if (!best) {
-          complete = false;
-          break;
-        }
-        score += best.field.weight;
-        if (!primary.includes(best)) {
-          matchedOutsidePrimary = true;
-          match ??= describeMatch(best, token, masked);
-        }
-      }
-      if (!complete) continue;
-
-      const normalizedTitle = normalizeSearch(title);
-      const phrase = tokens.join(" ");
-      if (normalizedTitle === phrase) score += 20;
-      else if (normalizedTitle.startsWith(phrase)) score += 12;
-      else if (normalizedTitle.split(/\s+/).some((word) => word.startsWith(tokens[0]))) score += 4;
-
-      results.push({
-        key: refKey(ref),
-        ref,
-        title,
-        subtitle,
-        href: hrefForItem(ref),
-        icon: meta.icon,
-        tint: meta.tint,
-        match: matchedOutsidePrimary ? match : undefined,
-        score,
-      });
-    }
-
-    if (results.length > 0) {
-      results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-      groups.push({ collection, heading: meta.label, results: results.slice(0, limitPerGroup) });
-    }
+  if (!isScopedSearch(search)) {
+    for (const { collection, heading, items } of extraSearchItems(state)) addGroup(collection, heading, items);
   }
 
   return groups.sort((a, b) => b.results[0].score - a.results[0].score);

@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Clock, Pin, Star, TriangleAlert } from "lucide-react";
+import { Check, Clock, CloudCheck, Pin, Star, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentTypeId, VaultDocument } from "@/lib/types";
 import { documentExpiryStatus, documentTypeLabel, getDocumentType, missingPartChip, missingParts } from "@/lib/document-types";
-import { expiryTextClass } from "@/lib/format";
+import { expiryTextClass, formatDate } from "@/lib/format";
 import { DocumentActionsMenu, type DocumentAction } from "@/components/documents/document-actions-menu";
 
 const typeEdge: Record<DocumentTypeId, string> = {
@@ -29,11 +29,12 @@ export function shortExpiryLabel(days: number) {
 type DocumentRowProps = {
   document: VaultDocument;
   selection?: "selected" | "unselected";
+  offline?: boolean;
   onOpen: () => void;
   onAction: (action: DocumentAction) => void;
 };
 
-export function DocumentRow({ document, selection, onOpen, onAction }: DocumentRowProps) {
+export function DocumentRow({ document, selection, offline, onOpen, onAction }: DocumentRowProps) {
   const config = getDocumentType(document.type);
   const TypeIcon = config.icon;
   const status = documentExpiryStatus(document);
@@ -81,6 +82,7 @@ export function DocumentRow({ document, selection, onOpen, onAction }: DocumentR
               </span>
             )}
           </span>
+          {offline && <CloudCheck className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label="Available offline" />}
           {document.pinnedAt && <Pin className="size-3.5 shrink-0 fill-primary text-primary" role="img" aria-label="Pinned" />}
           {document.favorite && <Star className="size-3.5 shrink-0 fill-primary text-primary" role="img" aria-label="Favorite" />}
           {flagged && (
@@ -89,7 +91,10 @@ export function DocumentRow({ document, selection, onOpen, onAction }: DocumentR
               <span aria-hidden className="font-mono tabular-nums sm:hidden">
                 {shortExpiryLabel(flagged.days)}
               </span>
-              <span className="max-sm:sr-only">{flagged.label}</span>
+              <span className="max-sm:sr-only">
+                {flagged.label}
+                <span className="max-lg:hidden">{` · ${formatDate(document.expiresOn)}`}</span>
+              </span>
             </span>
           )}
         </button>

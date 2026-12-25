@@ -15,6 +15,7 @@ const vault = vi.hoisted(() => ({ vehicles: [] as Vehicle[], save: vi.fn() }));
 vi.mock("@/lib/vault-store", () => ({
   useVault: () => ({
     documents: [],
+    shares: [],
     vehicles: vault.vehicles,
     bankAccounts: [],
     debitCards: [],

@@ -17,7 +17,7 @@ export function CardViewSwitch({ value, count, onChange }: CardViewSwitchProps) 
         { value: "list", label: "List" },
       ]}
       onValueChange={onChange}
-      className={cn(count < 4 && value === "cards" && "max-lg:hidden")}
+      className={cn(count < 4 && value === "cards" && "max-md:hidden")}
     />
   );
 }

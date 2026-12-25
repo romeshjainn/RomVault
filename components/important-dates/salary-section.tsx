@@ -64,7 +64,7 @@ export function SalarySection({ salary, configured, show, onSetup, onEdit, onRec
       <div className="mt-3 flex flex-wrap gap-2">
         <Button className="h-11 max-sm:flex-1 md:h-9" onClick={onReceive}>
           <Check aria-hidden />
-          Mark as Received
+          Mark as received
         </Button>
         <Button variant="ghost" className="h-11 text-muted-foreground max-sm:flex-1 md:h-9" onClick={onSkip}>
           Skip this month

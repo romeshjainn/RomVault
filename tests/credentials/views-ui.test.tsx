@@ -129,6 +129,25 @@ describe("PasswordsView", () => {
     expect(panel?.textContent).toContain("2Weak");
   });
 
+  it("opens a plain add form after an update was started on a saved login", async () => {
+    const key = await generateVaultKey();
+    const engine = createFakeEngine([await encryptedRow(key, "credentials", credential("pw1", { name: "Netflix", password: "password1" }))]);
+    const deps = { userId: USER_ID, getVaultKey: () => key, createEngine: () => engine, createServices: () => createFakeServices() };
+    const render = (view: React.ReactNode) => act(async () => root.render(<VaultStoreProvider deps={deps}>{view}</VaultStoreProvider>));
+    const generator = () => [...document.querySelectorAll('[role="dialog"] button[aria-expanded]')].find((button) => /generat/i.test(button.textContent ?? ""));
+    await render(<PasswordsView initialId="pw1" />);
+    await act(async () => {
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Update saved password"));
+    });
+    const update = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) => button.textContent?.includes("Update saved password"))!;
+    await act(async () => update.click());
+    await act(async () => {
+      await vi.waitFor(() => expect(generator()?.getAttribute("aria-expanded")).toBe("true"));
+    });
+    await render(<PasswordsView startAdding />);
+    expect(generator()?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("filters the list from the password health counters and toggles back to all", async () => {
     const key = await generateVaultKey();
     const rows = [
@@ -138,6 +157,7 @@ describe("PasswordsView", () => {
     await mount(rows, <PasswordsView />, key);
     const counter = (label: string) =>
       [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Show logins with a problem"] button')].find((button) => button.textContent?.includes(label))!;
+    expect([...container.querySelectorAll("h2")].map((heading) => heading.textContent)).toContain("Passwords");
     expect(container.textContent).toMatch(/Password health\d+\/100/);
     expect(counter("Reused").disabled).toBe(true);
     await act(async () => counter("Older than a year").click());
@@ -185,5 +205,29 @@ describe("ContactsView", () => {
     expect(dialog.textContent).toContain("Registered on this account");
     const hrefs = [...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(expect.arrayContaining(["/passwords?id=pw1", "/passwords?id=pw2", "/bank-accounts?id=a1"]));
+  });
+
+  it("offers an on-screen checklist of everything to update when an email or number changes", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "contacts", contact("ct1", { kind: "phone", value: "+91 98765 43210", label: "Jio" })),
+      await encryptedRow(key, "credentials", credential("pw1", { name: "Netflix", phoneContactId: "ct1" })),
+      await encryptedRow(key, "bankAccounts", account("a1", { mobileId: "ct1" })),
+      await encryptedRow(key, "profile", { phoneId: "ct1" }, { id: "profile" }),
+    ];
+    await mount(rows, <ContactsView initialId="ct1" />, key);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const trigger = () => [...dialog.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Changing this number?"))!;
+    expect(trigger().textContent).toContain("0 of 3 done");
+    await act(async () => trigger().click());
+    const boxes = [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(boxes).toHaveLength(3);
+    const list = boxes[0].closest("ul")!;
+    expect([...list.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/settings/profile", "/bank-accounts?id=a1", "/passwords?id=pw1"]);
+    await act(async () => boxes[0].click());
+    expect(trigger().textContent).toContain("1 of 3 done");
+    await act(async () => trigger().click());
+    await act(async () => trigger().click());
+    expect(dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
   });
 });

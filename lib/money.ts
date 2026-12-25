@@ -328,14 +328,11 @@ export function investmentGain({ amount, invested }: Pick<Holding, "amount" | "i
   return { gain, percent: Math.round((gain / invested) * 1000) / 10 };
 }
 
-export type MonthFlow = { month: string; moneyIn: number; moneyOut: number };
+export type MonthFlow = { month: string; moneyIn: number; moneyOut: number; net: number };
 
-export function monthlyBankFlow(transactions: readonly Transaction[], today: string, months = 6): MonthFlow[] {
-  const [year, month] = today.split("-").map(Number);
-  const keyOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-  const keys = Array.from({ length: months }, (_, index) => keyOf(new Date(year, month - months + index, 1)));
+export function bankFlows(transactions: readonly Transaction[]): Map<string, number> {
   const undone = undoneEdits(transactions);
-  const moves = activeTransactions(transactions).flatMap((entry) => {
+  const flows = activeTransactions(transactions).flatMap((entry): [string, number][] => {
     if (entry.target.collection !== "bankAccounts" || entry.kind === "transfer" || entry.mode === "move" || undone.has(entry.id)) return [];
     const spentOrPaid = entry.mode === "spent" || entry.mode === "paid";
     const signed = entry.direction
@@ -343,6 +340,18 @@ export function monthlyBankFlow(transactions: readonly Transaction[], today: str
       : spentOrPaid
         ? (entry.delta ?? 0)
         : 0;
+    return signed ? [[entry.id, signed]] : [];
+  });
+  return new Map(flows);
+}
+
+export function monthlyBankFlow(transactions: readonly Transaction[], today: string, months = 6): MonthFlow[] {
+  const [year, month] = today.split("-").map(Number);
+  const keyOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  const keys = Array.from({ length: months }, (_, index) => keyOf(new Date(year, month - months + index, 1)));
+  const flows = bankFlows(transactions);
+  const moves = transactions.flatMap((entry) => {
+    const signed = flows.get(entry.id);
     return signed ? [{ month: keyOf(new Date(entry.at)), signed }] : [];
   });
   return keys.map((key) => {
@@ -351,6 +360,7 @@ export function monthlyBankFlow(transactions: readonly Transaction[], today: str
       month: key,
       moneyIn: sumMoney(own.map(({ signed }) => Math.max(signed, 0))),
       moneyOut: sumMoney(own.map(({ signed }) => Math.max(-signed, 0))),
+      net: sumMoney(own.map(({ signed }) => signed)),
     };
   });
 }

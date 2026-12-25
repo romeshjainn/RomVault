@@ -6,7 +6,7 @@ import { Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BankAccount } from "@/lib/types";
 import { bankNameOf } from "@/lib/banks";
-import { lastFour, plural } from "@/lib/format";
+import { formatRelative, lastFour, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { sumMoney } from "@/lib/money";
 import { byId, cardsForAccount } from "@/lib/selectors";
@@ -199,7 +199,12 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
             leading: <BankMark bank={account.bank} bankName={account.bankName} size="sm" />,
             title: account.nickname || bankName,
             meta: [bankName, ending && `•••• ${ending}`].filter(Boolean).join(" · "),
-            value: account.balance === undefined ? undefined : <Amount value={account.balance} show={showBalances} />,
+            value: account.balance === undefined ? undefined : (
+              <>
+                <Amount value={account.balance} show={showBalances} />
+                {account.balanceUpdatedOn && <span className="block text-muted-foreground">Updated {formatRelative(account.balanceUpdatedOn)}</span>}
+              </>
+            ),
           };
         }}
       />

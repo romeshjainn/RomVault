@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, KeyRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import { plural } from "@/lib/format";
@@ -34,11 +35,13 @@ export function ShareRow({ view, documents, now, onOpen }: ShareRowProps) {
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-sm font-medium", !active && "text-muted-foreground")}>{title}</p>
-          <p className="flex gap-1 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <span className="truncate">{shareRecipient(share.link)}</span>
             <span className="shrink-0 tabular-nums">
-              · {view.meta.maxViews === null ? plural(share.link.views, "view") : `${share.link.views}/${view.meta.maxViews} views`}
+              · {view.meta.maxViews === null ? plural(share.link.views, "view") : `${share.link.views} of ${view.meta.maxViews} views`}
             </span>
+            {view.meta.hasPassword && <KeyRound className="size-3 shrink-0" role="img" aria-label="Password protected" />}
+            {share.link.allowDownload && <Download className="size-3 shrink-0" role="img" aria-label="Download button on" />}
           </p>
           <ShareStatusBadge view={view} now={now} className="mt-1.5 sm:hidden" />
         </div>

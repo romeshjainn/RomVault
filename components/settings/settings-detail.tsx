@@ -3,9 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingsSectionMeta } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { AdvancedSection } from "@/components/about/advanced-section";
-import { AndroidAppSettings } from "@/components/settings/android-app-settings";
-import { AppUpdate } from "@/components/settings/app-update";
+import { AboutSettings } from "@/components/about/about-settings";
 import { DataSettings } from "@/components/settings/data-settings";
 import { ProfileDetails } from "@/components/settings/profile-details";
 import { ReminderSettings } from "@/components/settings/reminder-settings";
@@ -43,28 +41,24 @@ function renderContent(id: string) {
       return <DataSettings />;
     case "about":
       return (
-        <>
-          <AppUpdate />
-          <AndroidAppSettings />
-          <AdvancedSection>
-            <SettingsGroup title="Technical details">
-              <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
-                <span className={mono}>v1</span>
-              </SettingRow>
-              <div className="px-4 py-3.5 md:px-5">
-                <p className="text-xs font-medium text-muted-foreground">Built with</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {credits.map((credit) => (
-                    <li key={credit.name} className="rounded-md border bg-subtle px-2 py-1 text-xs">
-                      <span className="font-medium">{credit.name}</span>{" "}
-                      <span className="text-muted-foreground">· {credit.role}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </SettingsGroup>
-          </AdvancedSection>
-        </>
+        <AboutSettings>
+          <SettingsGroup title="Technical details">
+            <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
+              <span className={mono}>v1</span>
+            </SettingRow>
+            <div className="px-4 py-3.5 md:px-5">
+              <p className="text-xs font-medium text-muted-foreground">Built with</p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {credits.map((credit) => (
+                  <li key={credit.name} className="rounded-md border bg-subtle px-2 py-1 text-xs">
+                    <span className="font-medium">{credit.name}</span>{" "}
+                    <span className="text-muted-foreground">· {credit.role}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </SettingsGroup>
+        </AboutSettings>
       );
     default:
       return null;

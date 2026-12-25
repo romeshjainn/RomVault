@@ -7,13 +7,15 @@ import { toast } from "sonner";
 import { haptic } from "@/lib/haptics";
 import type { Vehicle } from "@/lib/types";
 import { plural } from "@/lib/format";
-import { getLicence } from "@/lib/selectors";
+import { getLicence, isShareLive } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { getRenewals, isMissingPaper, needsAttention, vehicleName, type Renewal } from "@/lib/vehicles";
 import { Button } from "@/components/ui/button";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { LicenceSheet } from "@/components/vehicles/licence-sheet";
+import type { RenewalUpdate } from "@/components/vehicles/renewal-form";
+import { RenewalFormOverlay } from "@/components/vehicles/renewal-form-overlay";
 import { VehicleActions } from "@/components/vehicles/vehicle-actions";
 import { VehicleFormOverlay } from "@/components/vehicles/vehicle-form-overlay";
 import { VehicleOverview } from "@/components/vehicles/vehicle-overview";
@@ -29,7 +31,8 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   const [activeId, setActiveId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
   const [editingId, setEditingId] = useState<string>();
-  const [focus, setFocus] = useState<Renewal["key"]>();
+  const [renewing, setRenewing] = useState<Renewal["key"]>();
+  const [renewOpen, setRenewOpen] = useState(false);
   const [prevParams, setPrevParams] = useState({ initialId, startAdding });
 
   if (prevParams.initialId !== initialId || prevParams.startAdding !== startAdding) {
@@ -65,15 +68,27 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   );
 
   function openAdd() {
-    setFocus(undefined);
     setEditingId(undefined);
     setFormOpen(true);
   }
 
-  function openEdit(key?: Renewal["key"]) {
-    setFocus(key);
+  function openEdit() {
     setEditingId(active?.id);
     setFormOpen(true);
+  }
+
+  function openRenewal(key: Renewal["key"]) {
+    setRenewing(key);
+    setRenewOpen(true);
+  }
+
+  function saveRenewal(update: RenewalUpdate) {
+    if (!active) return;
+    const next = update(active);
+    actions.save("vehicles", next);
+    setRenewOpen(false);
+    haptic("success");
+    toast.success(`${vehicleName(next)} saved`);
   }
 
   function handleSave(vehicle: Vehicle) {
@@ -89,15 +104,21 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
     const index = vehicles.findIndex((vehicle) => vehicle.id === target.id);
     const neighbour = vehicles[index + 1] ?? vehicles[index - 1];
     setActiveId(neighbour?.id);
-    const undo = actions.remove("vehicles", target.id);
     const files = target.documents.length;
+    const paperIds = new Set(target.documents.map((paper) => paper.id));
+    const links = vault.shares.filter((share) => isShareLive(share) && share.documentIds.some((id) => paperIds.has(id)));
+    const undos = [actions.remove("vehicles", target.id), ...links.map((share) => actions.remove("shares", share.id))];
+    const notes = [
+      files > 0 ? `${plural(files, "attached file")} deleted with it` : "",
+      links.length > 0 ? `${plural(links.length, "share link")} to its papers revoked` : "",
+    ].filter(Boolean);
     toastWithUndo(
       `${vehicleName(target)} deleted`,
       () => {
-        undo();
+        undos.forEach((undo) => undo());
         setActiveId(target.id);
       },
-      files > 0 ? `${plural(files, "attached file")} deleted with it` : undefined,
+      notes.join(". ") || undefined,
     );
   }
 
@@ -108,7 +129,6 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
         onOpenChange={setFormOpen}
         vehicle={editing}
         nextIndex={vehicles.length}
-        focus={focus}
         onSave={handleSave}
       />
     </>
@@ -162,15 +182,16 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
           <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:text-lg">{vehicleName(active)}</h2>
           <VehicleActions
             vehicle={active}
-            onEdit={() => openEdit()}
+            onEdit={openEdit}
             onDelete={() => deleteVehicle(active)}
           />
         </section>
 
-        <VehicleOverview vehicle={active} onEdit={openEdit} />
+        <VehicleOverview vehicle={active} onEdit={openRenewal} />
       </div>
 
       {overlays}
+      <RenewalFormOverlay open={renewOpen} onOpenChange={setRenewOpen} vehicle={active} renewal={renewing} onSave={saveRenewal} />
     </div>
   );
 }

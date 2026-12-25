@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import type { BankId, Holding } from "@/lib/types";
+import type { BankAccountType, BankId, Holding } from "@/lib/types";
 import { withHoldingAmount } from "@/lib/balances";
 import { BANK_TEXT_LIMITS, bankIds, banks } from "@/lib/banks";
 import { CREDIT_LIMIT_MAX } from "@/lib/credit-cards";
@@ -35,11 +35,13 @@ type Field = (typeof FIELDS)[number];
 type Errors = Partial<Record<Field, string | null>>;
 
 const FORM_ID = "money-form";
+const ACCOUNT_TYPES: BankAccountType[] = ["Savings", "Salary", "Current", "NRE", "NRO"];
 
 function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "holding" | "kinds" | "onSave">) {
   const [kind, setKind] = useState<AddKind>(holding?.kind ?? kinds[0]);
   const ownerName = useVault().profile.name;
   const [bank, setBank] = useState<BankId | undefined>();
+  const [accountType, setAccountType] = useState<BankAccountType>("Savings");
   const [draft, setDraft] = useState({
     bankName: "",
     name: holding?.name ?? "",
@@ -48,7 +50,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
     invested: moneyToInput(holding?.invested),
   });
   const [errors, setErrors] = useState<Errors>({});
-  useUnsavedChanges({ bank, draft });
+  useUnsavedChanges({ bank, accountType, draft });
   const meta = addKinds[kind];
   const isBank = kind === "bank";
   const isCard = kind === "credit-card";
@@ -103,7 +105,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
           bank,
           bankName,
           nickname: name,
-          type: "Savings",
+          type: accountType,
           holder: ownerName,
           accountNumber: "",
           ifsc: "",
@@ -221,6 +223,24 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
               autoComplete="off"
               className={inputClass}
             />
+          )}
+        </FormField>
+      )}
+      {isBank && (
+        <FormField id="money-type" label="Account type">
+          {(control) => (
+            <Select value={accountType} onValueChange={(value) => setAccountType(value as BankAccountType)}>
+              <SelectTrigger {...control} className={triggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ACCOUNT_TYPES.map((type) => (
+                  <SelectItem key={type} value={type} className="min-h-11 md:min-h-8">
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </FormField>
       )}

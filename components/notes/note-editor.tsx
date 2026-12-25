@@ -237,6 +237,7 @@ export function NoteEditor({ open, onOpenChange, editingId, note, seed, allTags,
         title={copy.title}
         description={copy.description}
         confirmLabel={copy.confirm}
+        tone="default"
         onConfirm={() => {
           setGuard(null);
           setDraft(base ? draftFromNote(base) : initial);

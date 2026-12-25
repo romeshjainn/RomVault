@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Ellipsis, Info, Pencil, Star, Trash2, UserRound } from "lucide-react";
+import { BadgeCheck, ChevronRight, Ellipsis, Info, Pencil, Trash2, UserRound } from "lucide-react";
 import type { Contact } from "@/lib/types";
+import type { ContactUsage } from "@/lib/selectors";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import {
 import { CopyField } from "@/components/common/copy-field";
 import { DetailOverlay } from "@/components/common/detail-overlay";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
+import { ChangeChecklist } from "@/components/contacts/change-checklist";
 import { ContactChip } from "@/components/contacts/contact-chip";
 import { contactKinds } from "@/components/contacts/contact-kinds";
 import { LinkedCredentials } from "@/components/contacts/linked-credentials";
@@ -28,13 +30,14 @@ type ContactDetailProps = {
   onEdit: () => void;
   onMakePrimary: () => void;
   onDelete: () => void;
+  checklist?: { uses: ContactUsage[]; checked: ReadonlySet<string>; onCheckedChange: (href: string, checked: boolean) => void };
 };
 
 function sentenceCase(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, onMakePrimary, onDelete }: ContactDetailProps) {
+export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, onMakePrimary, onDelete, checklist }: ContactDetailProps) {
   if (!contact) return null;
   const kind = contactKinds[contact.kind];
   const status = contact.primary ? `Primary ${kind.short}` : `Secondary ${kind.short}`;
@@ -60,7 +63,7 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" side="top" className="w-60">
               <DropdownMenuItem disabled={contact.primary} onSelect={onMakePrimary} className="min-h-11 md:min-h-8">
-                <Star aria-hidden />
+                <BadgeCheck aria-hidden />
                 {contact.primary ? "Already primary" : "Make primary"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -105,6 +108,9 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
         <RelatedItemsSection item={{ collection: "contacts", id: contact.id }} title="Used in" onNavigate={() => onOpenChange(false)} />
 
         <DetailAccordion>
+          {checklist && checklist.uses.length > 0 && (
+            <ChangeChecklist kind={contact.kind} {...checklist} onNavigate={() => onOpenChange(false)} />
+          )}
           <DetailAccordionSection value="details" title="More details" icon={Info} meta={contact.note ? "Note" : undefined}>
             <dl className="space-y-3 text-sm">
               <div>

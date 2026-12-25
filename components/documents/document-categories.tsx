@@ -8,6 +8,7 @@ import type { DocumentFilter } from "@/components/documents/document-toolbar";
 type DocumentCategoriesProps = {
   filter: DocumentFilter;
   counts: Record<DocumentFilter, number>;
+  complete?: Partial<Record<DocumentFilter, number>>;
   onFilterChange: (filter: DocumentFilter) => void;
   className?: string;
 };
@@ -25,7 +26,7 @@ const attention: Entry[] = [
   { id: "incomplete", label: "Missing info", icon: CircleDashed },
 ];
 
-export function DocumentCategories({ filter, counts, onFilterChange, className }: DocumentCategoriesProps) {
+export function DocumentCategories({ filter, counts, complete, onFilterChange, className }: DocumentCategoriesProps) {
   const visible = (entry: Entry) => entry.id === "all" || counts[entry.id] > 0 || filter === entry.id;
   const sections: { title: string; entries: Entry[] }[] = [
     { title: "Library", entries: library.filter(visible) },
@@ -53,6 +54,8 @@ export function DocumentCategories({ filter, counts, onFilterChange, className }
             {section.entries.map((entry) => {
               const active = filter === entry.id;
               const Icon = entry.icon;
+              const done = complete?.[entry.id];
+              const partial = done !== undefined && done < counts[entry.id];
               return (
                 <button
                   key={entry.id}
@@ -60,14 +63,17 @@ export function DocumentCategories({ filter, counts, onFilterChange, className }
                   aria-pressed={active}
                   onClick={() => onFilterChange(entry.id)}
                   className={cn(
-                    "flex h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-9 lg:h-9 lg:w-full lg:rounded-lg lg:border-0 lg:px-3",
+                    "flex h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-9 lg:h-auto lg:min-h-9 lg:w-full lg:py-1 lg:rounded-lg lg:border-0 lg:px-3",
                     active
                       ? "border-foreground bg-foreground text-background lg:bg-muted lg:font-medium lg:text-foreground"
                       : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground lg:bg-transparent"
                   )}
                 >
                   <Icon aria-hidden className={cn("size-4 shrink-0", !active && entry.tint, active && "lg:text-foreground")} />
-                  <span className="lg:flex-1 lg:text-left">{entry.label}</span>
+                  <span className="lg:flex-1 lg:text-left">
+                    {entry.label}
+                    {partial && <span className="block text-xs font-normal whitespace-normal text-muted-foreground max-lg:hidden">{`${done} of ${counts[entry.id]} complete`}</span>}
+                  </span>
                   <span className={cn("text-xs tabular-nums", active ? "opacity-70 lg:opacity-100 lg:text-muted-foreground" : "text-muted-foreground")}>
                     {counts[entry.id]}
                   </span>

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ChevronRight, IdCard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Vehicle, VaultDocument } from "@/lib/types";
-import { documentTypeLabel, getDocumentType } from "@/lib/document-types";
-import { formatDate, getExpiryStatus } from "@/lib/format";
+import { documentTypeLabel, getDocumentType, documentExpiryStatus } from "@/lib/document-types";
+import { formatDate } from "@/lib/format";
 import { readLinks } from "@/lib/relations";
 import { getLicence } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
@@ -34,7 +34,7 @@ export function VehicleLinkedPapers({ vehicle }: { vehicle: Vehicle }) {
       {rows.map((doc) => {
         const config = getDocumentType(doc.type);
         const Icon = doc.id === licence?.id ? IdCard : config.icon;
-        const status = getExpiryStatus(doc.expiresOn);
+        const status = documentExpiryStatus(doc);
         return (
           <li key={doc.id}>
             <button

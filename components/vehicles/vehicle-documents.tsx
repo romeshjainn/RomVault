@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { DocumentFile, Vehicle, VehicleDocument, VehicleDocumentKind } from "@/lib/types";
 import { formatDate, formatFileSize, getExpiryStatus, newId, nowIso, plural, todayIso } from "@/lib/format";
+import { isShareLive } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import {
   documentExpiry,
@@ -16,6 +17,7 @@ import {
   kindSyncsRenewal,
   renewalToneStyles,
   vehicleName,
+  vehiclePaperDocument,
   withKindExpiry,
   type Renewal,
 } from "@/lib/vehicles";
@@ -24,6 +26,7 @@ import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { VehicleLinkedPapers } from "@/components/vehicles/vehicle-linked-papers";
 import { DocumentPreviewSheet } from "@/components/vehicles/document-preview-sheet";
 import { VehicleDocumentFormOverlay } from "@/components/vehicles/vehicle-document-form-overlay";
+import { ShareDocumentSheet } from "@/components/documents/share-document-sheet";
 import { LinkItemsPicker } from "@/components/relations/link-items-picker";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
 import { fileErrorMessage } from "@/components/files/file-errors";
@@ -36,10 +39,13 @@ type VehicleDocumentsProps = { vehicle: Vehicle };
 
 const renewalKeys: Partial<Record<VehicleDocumentKind, Renewal["key"]>> = { rc: "registration", insurance: "insurance", puc: "puc" };
 
+const OVERLAY_EXIT_MS = 200;
+
 const rowClass = "flex min-h-14 w-full items-center gap-3 px-4 py-3";
 
 export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
-  const { actions } = useVault();
+  const { actions, shares } = useVault();
+  const [sharing, setSharing] = useState<{ id?: string; key: number; open: boolean }>({ key: 0, open: false });
   const [selectedId, setSelectedId] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editingId, setEditingId] = useState<string>();
@@ -51,6 +57,8 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
   const [deletingId, setDeletingId] = useState<string>();
   const documents = vehicle.documents;
   const selected = documents.find((document) => document.id === selectedId);
+  const shared = documents.find((document) => document.id === sharing.id);
+  const liveLinks = (id: string) => shares.filter((share) => isShareLive(share) && share.documentIds.includes(id));
   const editing = documents.find((document) => document.id === editingId);
   const renewals = getRenewals(vehicle);
   const slots = documentSlots(vehicle);
@@ -130,6 +138,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
     setDeletingId(target.id);
     const toastId = toast.loading(`Deleting ${target.title}…`);
     try {
+      for (const share of liveLinks(target.id)) await actions.revokeShare(share.id);
       await remove(target.file);
       saveVehicle((current) => ({ ...current, documents: current.documents.filter((item) => item.id !== target.id) }));
       toast.success(`${target.title} deleted`, { id: toastId });
@@ -306,12 +315,28 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
           setPreviewOpen(false);
           openEdit(document.id);
         }}
+        onShare={(document) => {
+          setPreviewOpen(false);
+          window.setTimeout(() => setSharing((current) => ({ id: document.id, key: current.key + 1, open: true })), OVERLAY_EXIT_MS);
+        }}
         onDelete={(document) => {
           setPreviewOpen(false);
           setPendingDelete(document);
           setConfirmOpen(true);
         }}
       />
+
+      {shared && (
+        <ShareDocumentSheet
+          key={sharing.key}
+          documents={[vehiclePaperDocument(vehicle, shared)]}
+          open={sharing.open}
+          onOpenChange={(isOpen) => {
+            setSharing((current) => ({ ...current, open: isOpen }));
+            if (!isOpen) window.setTimeout(() => setPreviewOpen(true), OVERLAY_EXIT_MS);
+          }}
+        />
+      )}
 
       <VehicleDocumentFormOverlay open={editOpen} onOpenChange={setEditOpen} vehicle={vehicle} document={editing} onSave={saveDetails} />
 
@@ -329,7 +354,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
         title={`Delete ${pendingDelete?.title ?? "document"}?`}
         description={`${pendingDelete?.file.name ?? "This file"} will be permanently deleted from ${vehicleName(vehicle)}. This can't be undone.${
           pendingKind && kindSyncsRenewal(pendingKind) ? " The renewal date saved on the vehicle stays as it is." : ""
-        }`}
+        }${pendingDelete && liveLinks(pendingDelete.id).length > 0 ? ` ${plural(liveLinks(pendingDelete.id).length, "active share link")} to it will be revoked.` : ""}`}
         onConfirm={() => void confirmDelete()}
       />
     </section>

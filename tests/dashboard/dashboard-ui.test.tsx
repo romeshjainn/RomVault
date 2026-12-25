@@ -352,7 +352,7 @@ describe("DashboardView", () => {
     mocks.state = vaultState({ documents: [doc("d1")] }, { actions } as unknown as Partial<VaultState>);
     await render(<DashboardView />);
     const setup = () => [...container.querySelectorAll("section")].find((section) => section.querySelector("h2")?.textContent === "Set up your vault");
-    expect(setup()!.textContent).toContain("1 of 4 done");
+    expect(setup()!.textContent).toContain("1 of 5 done");
     expect(setup()!.textContent).toContain("Add an ID document, done");
     await act(async () => (setup()!.querySelector('[aria-label="Dismiss setup checklist"]') as HTMLElement).click());
     expect(setPreference).toHaveBeenCalledWith("setupDismissed", true);

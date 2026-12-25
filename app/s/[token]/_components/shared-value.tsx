@@ -34,7 +34,7 @@ export function SharedValue({ label, value }: SharedValueProps) {
           aria-pressed={revealed}
           onClick={() => setRevealed((current) => !current)}
         >
-          {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {revealed ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
         </Button>
         <Button
           type="button"

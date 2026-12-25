@@ -88,6 +88,7 @@ export function PasswordsView({ initialId, startAdding = false, initialFilter }:
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [prevLink, setPrevLink] = useState({ initialId, startAdding, initialFilter });
   const [shown, setShown] = useState<Credential | undefined>();
+  const [changingPassword, setChangingPassword] = useState(false);
   const [pendingId, setPendingId] = useState(initialId && !byId(credentials, initialId) ? initialId : undefined);
 
   if (prevLink.initialId !== initialId || prevLink.startAdding !== startAdding || prevLink.initialFilter !== initialFilter) {
@@ -102,6 +103,7 @@ export function PasswordsView({ initialId, startAdding = false, initialFilter }:
     }
     if (startAdding && !prevLink.startAdding) {
       setEditingId(undefined);
+      setChangingPassword(false);
       setReturnToDetail(false);
       setFormOpen(true);
     }
@@ -134,7 +136,6 @@ export function PasswordsView({ initialId, startAdding = false, initialFilter }:
   const selected = byId(credentials, selectedId);
   useTrackAccess("credentials", selected?.id, detailOpen);
   if (selected && selected !== shown) setShown(selected);
-  const [changingPassword, setChangingPassword] = useState(false);
   const editing = byId(credentials, editingId);
 
   const counts = useMemo(() => {
@@ -355,9 +356,12 @@ export function PasswordsView({ initialId, startAdding = false, initialFilter }:
     <div className="space-y-6 md:space-y-8">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            <span className="tabular-nums">{credentials.length}</span> saved
-          </p>
+          <div className="min-w-0">
+            <SectionHeading>Passwords</SectionHeading>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              <span className="tabular-nums">{credentials.length}</span> saved
+            </p>
+          </div>
           <div className="flex gap-2">
             <Button variant="outline" className="h-11 bg-card px-3 md:h-9" onClick={() => setGeneratorOpen(true)}>
               <Wand2 aria-hidden />

@@ -42,6 +42,7 @@ import { UsernameField } from "@/components/passwords/username-field";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 import { findContactByValue } from "@/components/contacts/contact-kinds";
 import { AUTHENTICATOR_APP, ContactRows, type ContactRow } from "@/components/passwords/contact-rows";
+import { FormSection } from "@/components/passwords/form-section";
 
 export const CREDENTIAL_FORM_ID = "credential-form";
 
@@ -249,250 +250,258 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   }
 
   return (
-    <form id={CREDENTIAL_FORM_ID} onSubmit={handleSubmit} onBlur={leaveField} className="space-y-4" noValidate>
-      <FormField
-        id={FIELD_IDS.url}
-        label="Website"
-        optional
-        error={errors.url}
-        hint={normalizedUrl && normalizedUrl !== url.trim() ? `Saved as ${normalizedUrl}` : "We'll suggest the name from this."}
-      >
-        {(control) => (
-          <Input
-            {...urlField.input}
-            {...control}
-            value={url}
-            onChange={(event) => changeUrl(event.target.value)}
-            enterKeyHint="next"
-            onBlur={() => {
-              const error = validateUrl(url);
-              if (error) setErrors((prev) => ({ ...prev, url: error }));
-            }}
-            placeholder="netflix.com"
-            className="h-11 text-base md:h-9 md:text-sm"
-          />
-        )}
-      </FormField>
-
-      <FormField id={FIELD_IDS.name} label="Name" required error={errors.name}>
-        {(control) => (
-          <div className="flex items-center gap-3">
-            <SiteMark credential={{ name: name || "?", category, url }} />
+    <form id={CREDENTIAL_FORM_ID} onSubmit={handleSubmit} onBlur={leaveField} className="space-y-6" noValidate>
+      <FormSection id="credential-section-sign-in" title="Sign-in">
+        <FormField
+          id={FIELD_IDS.url}
+          label="Website"
+          optional
+          error={errors.url}
+          hint={normalizedUrl && normalizedUrl !== url.trim() ? `Saved as ${normalizedUrl}` : "We'll suggest the name from this."}
+        >
+          {(control) => (
             <Input
+              {...urlField.input}
               {...control}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                clearError("name");
-              }}
-              onBlur={() => checkField("name", name)}
+              value={url}
+              onChange={(event) => changeUrl(event.target.value)}
               enterKeyHint="next"
-              placeholder="e.g. Netflix"
-              maxLength={TEXT_LIMITS.title}
-              autoComplete="off"
-              className="h-11 flex-1 text-base md:h-9 md:text-sm"
-            />
-          </div>
-        )}
-      </FormField>
-
-      <FormField
-        id={FIELD_IDS.username}
-        label="Username or email"
-        optional
-        error={errors.username}
-        hint={
-          linkedContact
-            ? `Linked to your ${linkedContact.label} ${linkedContact.kind === "email" ? "email" : "number"}`
-            : contacts.length > 0
-              ? "Type it, or pick one of your emails or numbers"
-              : "The email, number or username you sign in with"
-        }
-      >
-        {(control) => (
-          <>
-            <UsernameField
-              {...control}
-              value={username}
-              onChange={(value) => {
-                setUsername(value);
-                clearError("username");
+              onBlur={() => {
+                const error = validateUrl(url);
+                if (error) setErrors((prev) => ({ ...prev, url: error }));
               }}
-              contacts={contacts}
-              maxLength={USERNAME_MAX_LENGTH}
+              placeholder="netflix.com"
+              className="h-11 text-base md:h-9 md:text-sm"
             />
-            <PersonalSuggestions
-              facts={ownContacts}
-              value={username}
-              onPick={(fact) => {
-                setUsername(fact.value);
-                clearError("username");
-              }}
-            />
-          </>
-        )}
-      </FormField>
+          )}
+        </FormField>
 
-      <FormField
-        id={FIELD_IDS.password}
-        label="Password"
-        required
-        error={errors.password}
-        hint={unsealing ? "Opening your saved password…" : undefined}
-        describedBy={reusedBy.length > 0 ? "credential-password-reuse" : undefined}
-      >
-        {(control) => (
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1">
-              <SecretInput
+        <FormField id={FIELD_IDS.name} label="Name" required error={errors.name}>
+          {(control) => (
+            <div className="flex items-center gap-3">
+              <SiteMark credential={{ name: name || "?", category, url }} />
+              <Input
                 {...control}
-                label="Password"
-                value={password}
-                mono
-                onChange={(event) => changePassword(event.target.value)}
-                onBlur={() => checkField("password", password)}
-                disabled={unsealing}
-                enterKeyHint="done"
-                placeholder="Type it here"
-                autoComplete="new-password"
-                maxLength={PASSWORD_MAX_LENGTH}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  clearError("name");
+                }}
+                onBlur={() => checkField("name", name)}
+                enterKeyHint="next"
+                placeholder="e.g. Netflix"
+                maxLength={TEXT_LIMITS.title}
+                autoComplete="off"
+                className="h-11 flex-1 text-base md:h-9 md:text-sm"
               />
             </div>
-            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Paste password" title="Paste password" disabled={unsealing} onClick={() => void pastePassword()}>
-              <ClipboardPaste aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              aria-expanded={generatorOpen}
-              aria-controls="credential-generator"
-              disabled={unsealing}
-              onClick={() => setGeneratorOpen((value) => !value)}
-              className={cn("h-11 shrink-0 md:h-9", generatorOpen && "border-primary text-primary hover:text-primary")}
-            >
-              <Wand2 aria-hidden />
-              Generate
-            </Button>
+          )}
+        </FormField>
+
+        <FormField
+          id={FIELD_IDS.username}
+          label="Username or email"
+          optional
+          error={errors.username}
+          hint={
+            linkedContact
+              ? `Linked to your ${linkedContact.label} ${linkedContact.kind === "email" ? "email" : "number"}`
+              : contacts.length > 0
+                ? "Type it, or pick one of your emails or numbers"
+                : "The email, number or username you sign in with"
+          }
+        >
+          {(control) => (
+            <>
+              <UsernameField
+                {...control}
+                value={username}
+                onChange={(value) => {
+                  setUsername(value);
+                  clearError("username");
+                }}
+                contacts={contacts}
+                maxLength={USERNAME_MAX_LENGTH}
+              />
+              <PersonalSuggestions
+                facts={ownContacts}
+                value={username}
+                onPick={(fact) => {
+                  setUsername(fact.value);
+                  clearError("username");
+                }}
+              />
+            </>
+          )}
+        </FormField>
+
+        <FormField
+          id={FIELD_IDS.password}
+          label="Password"
+          required
+          error={errors.password}
+          hint={unsealing ? "Opening your saved password…" : undefined}
+          describedBy={reusedBy.length > 0 ? "credential-password-reuse" : undefined}
+        >
+          {(control) => (
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <SecretInput
+                  {...control}
+                  label="Password"
+                  value={password}
+                  mono
+                  onChange={(event) => changePassword(event.target.value)}
+                  onBlur={() => checkField("password", password)}
+                  disabled={unsealing}
+                  enterKeyHint="done"
+                  placeholder="Type it here"
+                  autoComplete="new-password"
+                  maxLength={PASSWORD_MAX_LENGTH}
+                />
+              </div>
+              <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Paste password" title="Paste password" disabled={unsealing} onClick={() => void pastePassword()}>
+                <ClipboardPaste aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={generatorOpen}
+                aria-controls="credential-generator"
+                disabled={unsealing}
+                onClick={() => setGeneratorOpen((value) => !value)}
+                className={cn("h-11 shrink-0 md:h-9", generatorOpen && "border-primary text-primary hover:text-primary")}
+              >
+                <Wand2 aria-hidden />
+                Generate
+              </Button>
+            </div>
+          )}
+        </FormField>
+        <div className="-mt-2 space-y-1.5">
+          <StrengthMeter password={typedPassword} showFeedback />
+          {reusedBy.length > 0 && (
+            <p id="credential-password-reuse" className="flex gap-1.5 text-xs text-warning">
+              <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
+              <span>
+                Same password as {reusedBy.slice(0, 2).map((other) => other.name).join(", ")}
+                {reusedBy.length > 2 ? ` and ${reusedBy.length - 2} more` : ""}. Use a unique one for each site.
+              </span>
+            </p>
+          )}
+        </div>
+
+        {generatorOpen && (
+          <div
+            id="credential-generator"
+            className="rounded-xl border bg-subtle p-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+          >
+            <PasswordGenerator
+              onUse={(value) => {
+                setPassword(value);
+                setGeneratorOpen(false);
+                clearError("password");
+                window.requestAnimationFrame(() => document.getElementById(FIELD_IDS.password)?.focus());
+              }}
+            />
           </div>
         )}
-      </FormField>
-      <div className="-mt-2 space-y-1.5">
-        <StrengthMeter password={typedPassword} showFeedback />
-        {reusedBy.length > 0 && (
-          <p id="credential-password-reuse" className="flex gap-1.5 text-xs text-warning">
-            <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
-            <span>
-              Same password as {reusedBy.slice(0, 2).map((other) => other.name).join(", ")}
-              {reusedBy.length > 2 ? ` and ${reusedBy.length - 2} more` : ""}. Use a unique one for each site.
+
+      </FormSection>
+
+      <FormSection id="credential-section-recovery" title="Recovery and 2FA">
+        <label htmlFor="credential-two-factor" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Two-factor authentication</span>
+            <span id="credential-two-factor-hint" className="mt-0.5 block text-xs text-muted-foreground">
+              The site asks for a code after your password.
             </span>
-          </p>
-        )}
-      </div>
-
-      {generatorOpen && (
-        <div
-          id="credential-generator"
-          className="rounded-xl border bg-subtle p-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-200"
-        >
-          <PasswordGenerator
-            onUse={(value) => {
-              setPassword(value);
-              setGeneratorOpen(false);
-              clearError("password");
-              window.requestAnimationFrame(() => document.getElementById(FIELD_IDS.password)?.focus());
-            }}
-          />
-        </div>
-      )}
-
-      <label htmlFor="credential-two-factor" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Two-factor authentication</span>
-          <span id="credential-two-factor-hint" className="mt-0.5 block text-xs text-muted-foreground">
-            The site asks for a code after your password.
           </span>
-        </span>
-        <Switch id="credential-two-factor" checked={twoFactor} onCheckedChange={setTwoFactor} aria-describedby="credential-two-factor-hint" />
-      </label>
+          <Switch id="credential-two-factor" checked={twoFactor} onCheckedChange={setTwoFactor} aria-describedby="credential-two-factor-hint" />
+        </label>
 
-      <ContactRows
-        contacts={contacts}
-        rows={contactRows}
-        onRowsChange={setContactRows}
-        twoFactor={twoFactor}
-        twoFactorTarget={twoFactorMethod ? twoFactorTarget : ""}
-        onTwoFactorTargetChange={setTwoFactorTarget}
-        onTwoFactorChange={setTwoFactor}
-        suggestion={suggestion}
-      />
-
-      <FormField id="credential-category" label="Category">
-        <Select
-          value={category}
-          onValueChange={(value) => {
-            setCategory(value as CredentialCategory);
-            setCategoryTouched(true);
-          }}
-        >
-          <SelectTrigger id="credential-category" className={triggerClass}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {categoryIds.map((id) => {
-              const Icon = credentialCategories[id].icon;
-              return (
-                <SelectItem key={id} value={id}>
-                  <Icon aria-hidden />
-                  {credentialCategories[id].label}
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      </FormField>
-
-      <label htmlFor="credential-favorite" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Pin to top</span>
-          <span id="credential-favorite-hint" className="mt-0.5 block text-xs text-muted-foreground">
-            Pinned logins show first on Passwords.
-          </span>
-        </span>
-        <Switch id="credential-favorite" checked={favorite} onCheckedChange={setFavorite} aria-describedby="credential-favorite-hint" />
-      </label>
-
-      <FormField id={FIELD_IDS.notes} label="Notes" optional error={errors.notes}>
-        {(control) => (
-          <Textarea
-            {...control}
-            value={notes}
-            onBlur={() => checkField("notes", notes)}
-            onChange={(event) => {
-              setNotes(event.target.value);
-              clearError("notes");
-            }}
-            placeholder="Security questions, PIN hints, recovery steps…"
-            rows={3}
-            className="text-base md:text-sm"
-          />
-        )}
-      </FormField>
-      <div id={FIELD_IDS.customFields} className="space-y-1.5">
-        <CustomFieldsEditor
-          fields={customFields}
-          onChange={(fields) => {
-            setCustomFields(fields);
-            clearError("customFields");
-          }}
-          invalid={Boolean(errors.customFields)}
-          errorId="custom-fields-error"
+        <ContactRows
+          contacts={contacts}
+          rows={contactRows}
+          onRowsChange={setContactRows}
+          twoFactor={twoFactor}
+          twoFactorTarget={twoFactorMethod ? twoFactorTarget : ""}
+          onTwoFactorTargetChange={setTwoFactorTarget}
+          onTwoFactorChange={setTwoFactor}
+          suggestion={suggestion}
         />
-        {errors.customFields && (
-          <p id="custom-fields-error" role="alert" className="text-xs text-destructive">
-            {errors.customFields}
-          </p>
-        )}
-      </div>
+
+      </FormSection>
+
+      <FormSection id="credential-section-organise" title="Organise">
+        <FormField id="credential-category" label="Category">
+          <Select
+            value={category}
+            onValueChange={(value) => {
+              setCategory(value as CredentialCategory);
+              setCategoryTouched(true);
+            }}
+          >
+            <SelectTrigger id="credential-category" className={triggerClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {categoryIds.map((id) => {
+                const Icon = credentialCategories[id].icon;
+                return (
+                  <SelectItem key={id} value={id}>
+                    <Icon aria-hidden />
+                    {credentialCategories[id].label}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <label htmlFor="credential-favorite" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Pin to top</span>
+            <span id="credential-favorite-hint" className="mt-0.5 block text-xs text-muted-foreground">
+              Pinned logins show first on Passwords.
+            </span>
+          </span>
+          <Switch id="credential-favorite" checked={favorite} onCheckedChange={setFavorite} aria-describedby="credential-favorite-hint" />
+        </label>
+
+        <FormField id={FIELD_IDS.notes} label="Notes" optional error={errors.notes}>
+          {(control) => (
+            <Textarea
+              {...control}
+              value={notes}
+              onBlur={() => checkField("notes", notes)}
+              onChange={(event) => {
+                setNotes(event.target.value);
+                clearError("notes");
+              }}
+              placeholder="Security questions, PIN hints, recovery steps…"
+              rows={3}
+              className="text-base md:text-sm"
+            />
+          )}
+        </FormField>
+        <div id={FIELD_IDS.customFields} className="space-y-1.5">
+          <CustomFieldsEditor
+            fields={customFields}
+            onChange={(fields) => {
+              setCustomFields(fields);
+              clearError("customFields");
+            }}
+            invalid={Boolean(errors.customFields)}
+            errorId="custom-fields-error"
+          />
+          {errors.customFields && (
+            <p id="custom-fields-error" role="alert" className="text-xs text-destructive">
+              {errors.customFields}
+            </p>
+          )}
+        </div>
+      </FormSection>
     </form>
   );
 }

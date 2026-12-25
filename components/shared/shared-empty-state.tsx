@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { History, Link2Off, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 
 type SharedEmptyStateProps =
-  | { variant: "active" }
+  | { variant: "active"; onChoose: () => void }
   | { variant: "history" }
   | { variant: "no-results"; query: string; onClear: () => void };
 
@@ -29,8 +28,8 @@ export function SharedEmptyState(props: SharedEmptyStateProps) {
       title="Nothing shared right now"
       description="Share a document from your vault and the link shows up here until it expires."
     >
-      <Button asChild className="h-11 md:h-9">
-        <Link href="/documents">Go to documents</Link>
+      <Button onClick={props.onChoose} className="h-11 md:h-9">
+        Share a document
       </Button>
     </EmptyState>
   );

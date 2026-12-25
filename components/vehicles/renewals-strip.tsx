@@ -51,7 +51,7 @@ export function RenewalsStrip({ renewals, onEdit, className, ...props }: Renewal
           );
           return (
             <li key={renewal.key} data-tone={renewal.tone} className="min-w-0">
-              {onEdit ? (
+              {onEdit && renewal.tone !== "exempt" ? (
                 <button
                   type="button"
                   onClick={() => onEdit(renewal.key)}

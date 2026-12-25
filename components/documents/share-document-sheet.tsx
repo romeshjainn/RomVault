@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { flushSync } from "react-dom";
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   CircleCheck,
   Copy,
-  Download,
-  Eye,
   Files,
   History,
   KeyRound,
@@ -33,10 +33,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DetailOverlay } from "@/components/common/detail-overlay";
-import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass } from "@/components/common/form-field";
 import { MaskedValue } from "@/components/common/masked-value";
@@ -60,7 +58,7 @@ import {
   type ShareFormErrors,
   type ShareFormField,
 } from "@/components/shared/share-form";
-import { displayShareUrl, toLocalIso, type ShareView } from "@/components/shared/share-sync";
+import { displayShareUrl, toLocalIso } from "@/components/shared/share-sync";
 import { useShareViews } from "@/components/shared/use-share-server";
 
 type Progress =
@@ -85,7 +83,6 @@ type ShareDocumentSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (share: Share) => void;
-  onRevoke: (share: Share) => void;
   initialFileIds?: string[];
 };
 
@@ -111,52 +108,6 @@ function progressLabel(progress: Progress) {
 
 function canNativeShare() {
   return typeof navigator !== "undefined" && typeof navigator.share === "function";
-}
-
-function LinkRow({ view, onRevoke }: { view: ShareView; onRevoke: () => void }) {
-  const { copied, copy } = useCopy();
-  const { link } = view.share;
-  const canCopy = Boolean(link.url) && !view.meta.revokePending;
-
-  return (
-    <li className="flex items-center gap-1 py-2">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-mono text-sm">{link.url ? displayShareUrl(link.url) : "Link not saved on this vault"}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span className="font-mono tabular-nums">
-            {view.meta.revokePending ? "Revoking…" : `Expires ${formatDateTime(link.expiresAt)}`}
-          </span>
-          {link.recipient && <span className="truncate">{link.recipient}</span>}
-          <span className="flex items-center gap-1 tabular-nums">
-            <Eye className="size-3" aria-hidden />
-            {link.views}
-            {view.meta.maxViews !== null && `/${view.meta.maxViews}`}
-            <span className="sr-only">views</span>
-          </span>
-          {view.meta.hasPassword && <KeyRound className="size-3" aria-label="Password protected" />}
-          {link.allowDownload && <Download className="size-3" aria-label="Download button on" />}
-        </p>
-      </div>
-      {canCopy && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("size-11 shrink-0 text-muted-foreground md:size-8", copied && "text-success")}
-          aria-label="Copy link"
-          onClick={() => copy(link.url, "share link")}
-        >
-          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-        </Button>
-      )}
-      <Button
-        variant="ghost"
-        className="h-11 shrink-0 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive md:h-8"
-        onClick={onRevoke}
-      >
-        Revoke
-      </Button>
-    </li>
-  );
 }
 
 function ShareResult({ generated, onAnother }: { generated: Generated; onAnother: () => void }) {
@@ -222,11 +173,12 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
           <Button
             variant="outline"
             className="mt-2 h-11 w-full bg-card md:h-9"
-            onClick={() => copy(`${generated.url}\nPassword: ${generated.password}`, "link and password")}
+            onClick={() => copy(generated.password, "link password")}
           >
             <Copy aria-hidden />
-            Copy link and password
+            Copy password
           </Button>
+          <p className="mt-1.5 text-xs font-medium">Send the password through a different app.</p>
         </div>
       )}
 
@@ -261,7 +213,7 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
 
 const FORM_ID = "share-document-form";
 
-export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, onRevoke, initialFileIds }: ShareDocumentSheetProps) {
+export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, initialFileIds }: ShareDocumentSheetProps) {
   const { actions } = useVault();
   const session = useVaultSession();
   const { views, now, refresh } = useShareViews();
@@ -290,7 +242,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
   const selectedIds = fileIds.filter((id) => allFiles.some((file) => file.id === id && isShareableFile(file)));
   const fileCount = selectedIds.length;
   const ids = documents.map((doc) => doc.id);
-  const activeLinks = views.filter((view) => view.share.status === "active" && ids.every((id) => view.share.documentIds.includes(id)));
+  const activeLinks = views.filter((view) => view.share.status === "active" && ids.some((id) => view.share.documentIds.includes(id)));
   const activePreset = EXPIRY_PRESETS.find((item) => item.value === preset) ?? EXPIRY_PRESETS[1];
   const busy = progress.phase !== "idle";
 
@@ -531,35 +483,22 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
               <ToggleGroup
                 type="single"
                 variant="outline"
-                spacing={0}
+                spacing={2}
                 value={preset}
                 onValueChange={(value) => value && setPreset(value as ExpiryPresetId)}
                 disabled={busy}
-                className="grid w-full grid-cols-5 max-md:hidden"
+                className="flex w-full flex-wrap"
               >
                 {EXPIRY_PRESETS.map((item) => (
                   <ToggleGroupItem
                     key={item.value}
                     value={item.value}
-                    aria-label={item.label}
-                    className="h-11 w-full font-mono text-xs tabular-nums data-[state=on]:bg-primary data-[state=on]:text-primary-foreground md:h-9"
+                    className="h-11 rounded-full px-4 text-sm data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground md:h-9"
                   >
-                    {item.short}
+                    {item.label}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-              <Select value={preset} onValueChange={(value) => setPreset(value as ExpiryPresetId)} disabled={busy}>
-                <SelectTrigger aria-label="Link expires after" className="h-11! w-full bg-card md:hidden">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {EXPIRY_PRESETS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               {preset === "custom" ? (
                 <FormField
                   id={FIELD_IDS.customDate}
@@ -690,19 +629,20 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
           </form>
         )}
 
-        <DetailAccordion>
-          <DetailAccordionSection value="links" title="Active links" icon={Link2} meta={activeLinks.length}>
-            {activeLinks.length === 0 ? (
-              <p className="py-1 text-sm text-muted-foreground">No active links. Links you create appear here.</p>
-            ) : (
-              <ul className="divide-y">
-                {activeLinks.map((view) => (
-                  <LinkRow key={view.share.id} view={view} onRevoke={() => onRevoke(view.share)} />
-                ))}
-              </ul>
-            )}
-          </DetailAccordionSection>
-        </DetailAccordion>
+        {activeLinks.length > 0 && (
+          <Link
+            href={activeLinks.length === 1 ? `/shared?id=${encodeURIComponent(activeLinks[0].share.id)}` : "/shared"}
+            onClick={() => changeOpen(false)}
+            className="flex min-h-12 items-center gap-2.5 rounded-xl border bg-card px-4 text-sm outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {plural(activeLinks.length, "active link")} for {multiple ? "these documents" : "this document"}
+            </span>
+            <span className="shrink-0 font-medium text-primary">Manage</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        )}
       </div>
     </DetailOverlay>
   );

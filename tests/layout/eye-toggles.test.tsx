@@ -6,6 +6,7 @@ import { resetPrivacyMask } from "@/lib/privacy-mask";
 import { resetShownAmounts } from "@/lib/show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { SecretInput } from "@/components/common/secret-input";
 
 const vault = vi.hoisted(() => ({ masked: false, setPreference: vi.fn() }));
 vi.mock("@/lib/vault-store", () => ({
@@ -46,6 +47,16 @@ describe("eye toggles share one convention", () => {
     expect(button().getAttribute("aria-label")).toBe("Show amounts");
     expect(button().getAttribute("aria-pressed")).toBe("true");
     expect(icon()).toContain("lucide-eye-off");
+  });
+
+  it("SecretInput shows the current state and names the action", () => {
+    act(() => root.render(<SecretInput id="secret" label="Password" defaultValue="x" />));
+    expect(button().getAttribute("aria-label")).toBe("Show password");
+    expect(icon()).toContain("lucide-eye-off");
+
+    act(() => button().click());
+    expect(button().getAttribute("aria-label")).toBe("Hide password");
+    expect(icon()).toMatch(/lucide-eye(?!-off)/);
   });
 
   it("PrivacyToggle shows the current state and names the action", () => {

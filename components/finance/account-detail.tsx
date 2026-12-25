@@ -1,6 +1,7 @@
 import { Info, Layers, LayoutDashboard, ListPlus, Lock, Pencil, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { FieldList, type FieldSpec } from "@/components/finance/field-list";
 import { ItemActionsMenu, type ItemAction } from "@/components/finance/item-actions-menu";
@@ -91,9 +92,17 @@ export function AccountDetailHeader({ leading, title, badge, subtitle, editLabel
       </div>
       <div className="flex shrink-0">
         {onEdit && (
-          <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-foreground md:size-9" aria-label={editLabel} onClick={onEdit}>
-            <Pencil aria-hidden />
-          </Button>
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" className="h-11 px-2.5 text-muted-foreground hover:text-foreground md:size-9 md:px-0" aria-label={editLabel} onClick={onEdit}>
+                  <Pencil aria-hidden />
+                  <span className="md:hidden">Edit</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-md:hidden">Edit</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
         <ItemActionsMenu label={menuLabel} actions={menuActions} />
       </div>

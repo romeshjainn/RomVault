@@ -46,7 +46,7 @@ export function MoneyOwedSection({ show, personalDebts, receivables }: { show: b
 
       <div className="flex items-baseline justify-between gap-3 border-t bg-subtle px-4 py-2 md:px-5">
         <h3 className="text-xs font-medium text-muted-foreground">
-          Owed to me <span className="font-normal">· not counted in Total Money</span>
+          Owed to me <span className="font-normal">· not counted in total money</span>
         </h3>
         {owedToMe.length > 0 && <Amount value={receivables} show={show} className="text-sm font-semibold whitespace-nowrap" />}
       </div>

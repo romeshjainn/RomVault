@@ -17,12 +17,12 @@ export const SHARE_RECIPIENT_MAX = 80;
 
 export type ExpiryPresetId = "1h" | "24h" | "7d" | "30d" | "custom";
 
-export const EXPIRY_PRESETS: { value: ExpiryPresetId; label: string; short: string; hours: number }[] = [
-  { value: "1h", label: "1 hour", short: "1h", hours: 1 },
-  { value: "24h", label: "24 hours", short: "24h", hours: 24 },
-  { value: "7d", label: "7 days", short: "7d", hours: 168 },
-  { value: "30d", label: "30 days", short: "30d", hours: 720 },
-  { value: "custom", label: "Custom date", short: "Pick date", hours: 0 },
+export const EXPIRY_PRESETS: { value: ExpiryPresetId; label: string; hours: number }[] = [
+  { value: "1h", label: "1 hour", hours: 1 },
+  { value: "24h", label: "1 day", hours: 24 },
+  { value: "7d", label: "1 week", hours: 168 },
+  { value: "30d", label: "30 days", hours: 720 },
+  { value: "custom", label: "Custom…", hours: 0 },
 ];
 
 export type ShareFormValues = {

@@ -1,15 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, CircleCheck, CircleDashed, Clock, Download, FileStack, FilePlus2, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Pin, ScanLine, Share2, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronRight, CircleCheck, CircleDashed, Clock, CloudCheck, CloudDownload, Download, FileStack, FilePlus2, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Pin, Plus, ScanLine, Share2, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import {
   describeMissing,
+  type MissingPart,
   documentExpiryStatus,
   documentTags,
   documentTypeLabel,
   getDocumentType,
+  missingPartChip,
   missingPartName,
   missingParts,
   reminderLabel,
@@ -33,13 +35,15 @@ import { RelatedItemsSection } from "@/components/relations/related-items-sectio
 import { DocumentFace } from "@/components/documents/document-face";
 import { DocumentPreview } from "@/components/documents/document-preview";
 import { GeneratedPdfs } from "@/components/documents/generated-pdfs";
-import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
+import { ATTACHMENT_ACCEPT, storedFileRef } from "@/components/files/attachment-ref";
+import { useKeepOffline } from "@/components/files/use-keep-offline";
+import { useOfflineDocuments } from "@/components/files/use-offline-documents";
 
 type DocumentDetailSheetProps = {
   document: VaultDocument | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onEdit?: () => void;
+  onEdit?: (focus?: MissingPart) => void;
   onShare?: () => void;
   onDownload?: () => void;
   onDelete?: () => void;
@@ -94,6 +98,8 @@ export function DocumentDetailSheet({
   const [held, setHeld] = useState(document);
   if (document && document !== held) setHeld(document);
   const doc = document ?? held;
+  const offlineIds = useOfflineDocuments(doc ? [doc] : []);
+  const keepOffline = useKeepOffline();
 
   if (!doc) return null;
 
@@ -128,7 +134,9 @@ export function DocumentDetailSheet({
     { label: "Shown as due soon", value: reminderLabel(doc) },
   ];
   const custom: DetailItem[] = doc.customFields.map((field) => ({ label: field.label, value: field.value }));
-  const hasMenu = Boolean(onDelete) || (Boolean(onDownload) && doc.files.length > 0);
+  const offline = offlineIds.has(doc.id);
+  const canKeepOffline = keepOffline.supported && !offline && doc.files.some((file) => storedFileRef(file));
+  const hasMenu = Boolean(onDelete) || (Boolean(onDownload) && doc.files.length > 0) || canKeepOffline;
 
   return (
     <DetailOverlay
@@ -142,6 +150,7 @@ export function DocumentDetailSheet({
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="ml-auto flex items-center gap-1">
+            {offline && <CloudCheck className="mr-1 size-4 text-muted-foreground" role="img" aria-label="Available offline" />}
             {status && !needsAttention && <Badge className={expiryToneClass[status.tone]}><CircleCheck aria-hidden />{status.label}</Badge>}
             {onTogglePin && (
               <Button
@@ -176,7 +185,7 @@ export function DocumentDetailSheet({
         (onEdit || onShare || hasMenu) && (
           <div className="flex w-full gap-2">
             {onEdit && (
-              <Button variant="outline" onClick={onEdit} className="h-11 flex-1 bg-card md:h-9">
+              <Button variant="outline" onClick={() => onEdit()} className="h-11 flex-1 bg-card md:h-9">
                 <Pencil aria-hidden />
                 Edit
               </Button>
@@ -201,7 +210,13 @@ export function DocumentDetailSheet({
                       Download files
                     </DropdownMenuItem>
                   )}
-                  {onDelete && onDownload && doc.files.length > 0 && <DropdownMenuSeparator />}
+                  {canKeepOffline && (
+                    <DropdownMenuItem disabled={keepOffline.saving} onSelect={() => void keepOffline.keep(doc.files, doc.title)}>
+                      <CloudDownload aria-hidden />
+                      Keep available offline
+                    </DropdownMenuItem>
+                  )}
+                  {onDelete && ((onDownload && doc.files.length > 0) || canKeepOffline) && <DropdownMenuSeparator />}
                   {onDelete && (
                     <DropdownMenuItem variant="destructive" onSelect={onDelete}>
                       <Trash2 aria-hidden />
@@ -220,11 +235,14 @@ export function DocumentDetailSheet({
           <div className={cn("flex items-start gap-3 rounded-lg px-3.5 py-3", expiryToneClass[status.tone])}>
             <StatusIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
-              <p className="font-medium">{status.tone === "expired" ? "This document has expired" : status.label}</p>
+              <p className="font-medium">
+                {status.tone === "expired" ? "This document has expired" : status.label}
+                {` · ${formatDate(doc.expiresOn)}`}
+              </p>
               <p className="mt-0.5 text-xs opacity-90">Renewed it already? Update the new expiry date.</p>
             </div>
             {onEdit && (
-              <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={onEdit}>
+              <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={() => onEdit("expiry")}>
                 Update
               </Button>
             )}
@@ -232,17 +250,24 @@ export function DocumentDetailSheet({
         )}
 
         {missing.length > 0 && (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed px-3.5 py-2.5">
-            <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <p className="min-w-0 flex-1 text-sm">
-              <span className="font-medium">{describeMissing(missing, doc.type)}</span>
-              <span className="block text-xs text-muted-foreground">Add it so it&apos;s ready when you need it.</span>
-            </p>
-            {onEdit && (
-              <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={onEdit}>
-                {missing.length === 1 ? `Add ${missingPartName(doc.type, missing[0])}` : "Add missing info"}
-              </Button>
-            )}
+          <div className="flex items-start gap-3 rounded-lg border border-dashed px-3.5 py-2.5">
+            <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-medium">{describeMissing(missing, doc.type)}</p>
+              <p className="text-xs text-muted-foreground">Add it so it&apos;s ready when you need it.</p>
+              {onEdit && (
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {missing.map((part) => (
+                    <li key={part}>
+                      <Button size="sm" variant="outline" className="h-11 bg-card md:h-8" aria-label={`Add ${missingPartName(doc.type, part)}`} onClick={() => onEdit(part)}>
+                        <Plus aria-hidden />
+                        {missingPartChip(doc.type, part)}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
 

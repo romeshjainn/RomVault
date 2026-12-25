@@ -4,15 +4,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VaultState } from "@/lib/vault-store";
 import { vaultState } from "../dashboard/fixtures";
+import { note } from "../relations/fixtures";
 
-const mocks = vi.hoisted(() => ({ state: null as unknown as VaultState, pathname: "/", desktop: false }));
+const mocks = vi.hoisted(() => ({ state: null as unknown as VaultState, pathname: "/", desktop: false, sync: {} as Record<string, unknown> }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.pathname,
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/vault-store", () => ({ useVault: () => mocks.state }));
+vi.mock("@/lib/vault-store", () => ({ useVault: () => mocks.state, useVaultSync: () => mocks.sync }));
+vi.mock("@/components/offline/session-ended", () => ({ useSignInAgain: () => ({ signInAgain: () => undefined }) }));
 vi.mock("@/components/offline/install-app-button", () => ({ InstallAppButton: () => null }));
 vi.mock("@/lib/diagnostics/error-log", () => ({ logError: () => undefined }));
 vi.mock("@/lib/ota/updater", () => ({ markBootFailed: () => undefined }));
@@ -22,6 +24,7 @@ const { SidebarNav } = await import("@/components/layout/sidebar-nav");
 const { AppSidebar } = await import("@/components/layout/app-sidebar");
 const { SettingsSkeleton } = await import("@/components/layout/settings-skeleton");
 const { SyncStatus } = await import("@/components/layout/sync-status");
+const { VaultSyncIndicator } = await import("@/components/layout/vault-sync-indicator");
 const { default: AppError } = await import("@/app/(app)/error");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -114,6 +117,30 @@ describe("sync pill on a phone", () => {
     expect(details.querySelector("a")!.getAttribute("href")).toBe("/settings/data");
     await act(async () => details.querySelector("button")!.click());
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sync review", () => {
+  const conflict = { id: "n1", collection: "notes", winner: "remote", preserved: true } as const;
+
+  it("lists sync problems in the pill until they are dismissed", async () => {
+    mocks.desktop = true;
+    mocks.state = vaultState({ notes: [note("n1", { title: "Goa trip" })] });
+    mocks.sync = { phase: "ready", status: { state: "idle", pending: 0, failed: 0, offlineReady: false }, undecryptable: 2, conflicts: 1, recentConflicts: [conflict], syncNow: vi.fn(async () => undefined) };
+    await render(<VaultSyncIndicator />);
+    const pill = container.querySelector("button")!;
+    expect(pill.getAttribute("aria-label")).toContain("2 to review.");
+    await act(async () => pill.click());
+
+    const list = document.querySelector('[aria-label="Needs review"]')!;
+    expect(list.textContent).toContain("2 items couldn't be opened");
+    expect(list.querySelector('[aria-label="Open Goa trip"]')!.getAttribute("href")).toBe("/notes?id=n1");
+
+    await act(async () => list.querySelector<HTMLButtonElement>('[aria-label="Dismiss Goa trip"]')!.click());
+    expect(list.textContent).not.toContain("Goa trip");
+    await act(async () => list.querySelector("button")!.click());
+    expect(document.querySelector('[aria-label="Needs review"]')).toBeNull();
+    expect(pill.getAttribute("aria-label")).not.toContain("to review");
   });
 });
 

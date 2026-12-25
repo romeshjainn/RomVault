@@ -5,7 +5,10 @@ export default function PasswordsLoading() {
     <div className="space-y-6 md:space-y-8" aria-busy="true" aria-label="Loading your passwords">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <Skeleton className="h-4 w-44" />
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="h-4 w-20" />
+          </div>
           <div className="flex gap-2">
             <Skeleton className="h-11 w-28 md:h-9" />
             <Skeleton className="hidden h-9 w-32 md:block" />

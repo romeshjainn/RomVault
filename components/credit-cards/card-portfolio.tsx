@@ -3,6 +3,7 @@ import type { CreditCard } from "@/lib/types";
 import { formatShortDate, plural } from "@/lib/format";
 import { utilizationTone, utilizationToneClass } from "@/lib/credit-cards";
 import { cardPortfolio } from "@/components/credit-cards/card-status";
+import { CardUtilizationList } from "@/components/credit-cards/card-utilization-list";
 import { UtilizationMeter } from "@/components/credit-cards/utilization-meter";
 import { Amount } from "@/components/money/amount";
 
@@ -41,6 +42,7 @@ export function CardPortfolio({ cards, today, show }: CardPortfolioProps) {
           )}
         </div>
       </dl>
+      <CardUtilizationList cards={cards} show={show} />
     </section>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Download, RotateCw, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -146,12 +147,19 @@ export function DataSettings() {
           </SettingsGroup>
         }
         dangerRows={
-          <SettingRow
-            label="Erase vault data"
-            description="Delete your vault items on all devices. Your profile, emails and numbers, account and master password stay."
-          >
-            <EraseDataButton items={erasable} files={files} onErase={vault.actions.eraseAll} />
-          </SettingRow>
+          <>
+            <SettingRow
+              label="Erase vault data"
+              description="Delete your vault items on all devices. Your profile, emails and numbers, account and master password stay."
+            >
+              <EraseDataButton items={erasable} files={files} onErase={vault.actions.eraseAll} />
+            </SettingRow>
+            <SettingRow label="Delete account" description="You can do this in Security.">
+              <Button asChild variant="outline" className="h-11 md:h-8">
+                <Link href="/settings/security#security-account">Open Security</Link>
+              </Button>
+            </SettingRow>
+          </>
         }
       />
 

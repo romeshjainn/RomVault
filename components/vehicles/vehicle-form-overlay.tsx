@@ -1,7 +1,7 @@
 "use client";
 
 import type { Vehicle } from "@/lib/types";
-import { vehicleName, type Renewal } from "@/lib/vehicles";
+import { vehicleName } from "@/lib/vehicles";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { VehicleForm } from "@/components/vehicles/vehicle-form";
 
@@ -10,13 +10,12 @@ type VehicleFormOverlayProps = {
   onOpenChange: (open: boolean) => void;
   vehicle?: Vehicle;
   nextIndex?: number;
-  focus?: Renewal["key"];
   onSave: (vehicle: Vehicle) => void;
 };
 
 const FORM_ID = "vehicle-form";
 
-export function VehicleFormOverlay({ open, onOpenChange, vehicle, nextIndex, focus, onSave }: VehicleFormOverlayProps) {
+export function VehicleFormOverlay({ open, onOpenChange, vehicle, nextIndex, onSave }: VehicleFormOverlayProps) {
   return (
     <FormOverlay
       open={open}
@@ -26,7 +25,7 @@ export function VehicleFormOverlay({ open, onOpenChange, vehicle, nextIndex, foc
       formId={FORM_ID}
       submitLabel={vehicle ? "Save changes" : "Add vehicle"}
     >
-      <VehicleForm key={vehicle?.id ?? "new"} id={FORM_ID} vehicle={vehicle} nextIndex={nextIndex} focus={focus} onSave={onSave} />
+      <VehicleForm key={vehicle?.id ?? "new"} id={FORM_ID} vehicle={vehicle} nextIndex={nextIndex} onSave={onSave} />
     </FormOverlay>
   );
 }

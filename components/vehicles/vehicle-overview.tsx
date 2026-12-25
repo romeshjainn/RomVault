@@ -3,7 +3,8 @@
 import { CircleAlert, CircleCheck, FileBadge, Gauge, Leaf, ListPlus, ShieldCheck, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
-import { formatDate, getExpiryStatus } from "@/lib/format";
+import { documentExpiryStatus } from "@/lib/document-types";
+import { formatDate } from "@/lib/format";
 import { getLicence } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { formatKm, getRenewals, getSpecFields, licenceCover, renewalToneStyles, type Renewal } from "@/lib/vehicles";
@@ -29,7 +30,7 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
   const renewals = getRenewals(vehicle, vault.documents);
   const find = (key: Renewal["key"]) => renewals.find((renewal) => renewal.key === key);
   const vehicleClass = registration.vehicleClass;
-  const cover = licenceCover(licence && { classes: licence.values.classes, expired: getExpiryStatus(licence.expiresOn)?.tone === "expired" }, vehicleClass);
+  const cover = licenceCover(licence && { classes: licence.values.classes, expired: documentExpiryStatus(licence)?.tone === "expired" }, vehicleClass);
 
   const serviceRows = saved([
     { label: "Odometer", value: service.odometerKm !== undefined ? formatKm(service.odometerKm) : undefined, mono: true },

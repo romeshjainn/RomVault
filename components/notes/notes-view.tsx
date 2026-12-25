@@ -33,6 +33,7 @@ import { toastWithUndo } from "@/components/common/undo-toast";
 import { NotesToolbar } from "@/components/notes/notes-toolbar";
 import { NotesViewEmpty } from "@/components/notes/notes-view-empty";
 import { QuickCapture } from "@/components/notes/quick-capture";
+import { useNoteFiltersUrl } from "@/components/notes/use-note-filters-url";
 
 type NotesViewProps = { initialId?: string; startAdding?: boolean };
 
@@ -68,11 +69,18 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
     if (!notes.some((note) => note.id === initialId)) toast.error("That note isn't in your vault anymore");
   }, [initialId, notes]);
 
+  const filtersHash = useNoteFiltersUrl({ view, type, tag, category }, (saved) => {
+    setView(saved.view);
+    setType(saved.type);
+    setTag(saved.tag);
+    setCategory(saved.category);
+  });
+
   const router = useRouter();
   const linkConsumed = Boolean(initialId || startAdding) && !selected.open && !form.open;
   useEffect(() => {
-    if (linkConsumed) router.replace("/notes", { scroll: false });
-  }, [linkConsumed, router]);
+    if (linkConsumed) router.replace(`/notes${filtersHash}`, { scroll: false });
+  }, [linkConsumed, router, filtersHash]);
 
   useTrackAccess("notes", selected.id, selected.open);
   const active = useMemo(() => notes.filter((note) => !note.archived), [notes]);

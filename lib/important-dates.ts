@@ -245,6 +245,35 @@ function alertOffsets(alertDays: number[] | undefined) {
   return alertDays && alertDays.length > 0 ? [...new Set(alertDays)] : [0];
 }
 
+export function alertSummary(alertDays: number[] | undefined, time: string | undefined) {
+  const offsets = alertOffsets(alertDays).sort((a, b) => b - a);
+  const before = offsets.filter((days) => days > 0).map((days) => plural(days, "day"));
+  const when = [before.length > 0 && `${new Intl.ListFormat("en").format(before)} before`, offsets.includes(0) && "on the day"].filter(Boolean);
+  return `You'll be notified ${when.join(", and ")}, at ${formatTime(time || DEFAULT_REMINDER_TIME)}.`;
+}
+
+export const upcomingBuckets = { week: "This week", month: "This month", later: "Later" } as const;
+
+export type UpcomingBucket = keyof typeof upcomingBuckets;
+
+export function upcomingBucket(date: string, today: string): UpcomingBucket {
+  if (daysUntil(date, today) <= 7) return "week";
+  return date.slice(0, 7) === today.slice(0, 7) ? "month" : "later";
+}
+
+export type DayKind = "bill" | "birthday" | "date" | "expiry";
+
+export type DayMark = { date: string; kind: DayKind };
+
+export function dayStrip(today: string, marks: readonly DayMark[], days = 30) {
+  const [year, month, day] = today.split("-").map(Number);
+  return Array.from({ length: days }, (_, offset) => {
+    const date = localDateIso(new Date(year, month - 1, day + offset));
+    const own = marks.filter((mark) => mark.date === date);
+    return { date, count: own.length, kinds: [...new Set(own.map((mark) => mark.kind))] };
+  });
+}
+
 export type PlanOptions = { showAmounts?: boolean; debts?: Debt[] };
 
 const DEBT_ALERT_DAYS = [1, 0];

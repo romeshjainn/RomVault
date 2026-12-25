@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Copy, Eye, EyeOff, Keyboard, Lock, Moon, ReceiptText, Search, Sun, type LucideIcon } from "lucide-react";
+import { Copy, Eye, EyeOff, HeartPulse, Keyboard, Lock, Moon, Search, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -13,12 +13,12 @@ import { settingsSections } from "@/components/settings/settings-sections";
 import { useItemMeta, useVault } from "@/lib/vault-store";
 import { getRecentItems } from "@/lib/selectors";
 import { formatRelative } from "@/lib/format";
-import { reminderHref, reminderWhen } from "@/lib/important-dates";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useModifierLabel } from "@/lib/use-apple-platform";
-import { countResults, normalizeSearch, searchTokens, searchVault } from "@/components/layout/vault-search";
+import { countResults, isScopedSearch, normalizeSearch, parseSearch, searchVault } from "@/components/layout/vault-search";
 import { KeyboardShortcutsDialog } from "@/components/layout/keyboard-shortcuts-dialog";
+import { EssentialsSheet } from "@/components/common/essentials-sheet";
 import { Button } from "@/components/ui/button";
 import { usePrivacyMask } from "@/components/common/use-privacy-mask";
 import {
@@ -42,8 +42,7 @@ const settingsLinks = settingsSections.map((section) => ({ ...section, href: `${
 
 const COPY_LIMIT = 3;
 const itemClass = "min-h-11 gap-3 md:min-h-10";
-const REMINDER_LIMIT = 5;
-const reminderTint = "text-cat-bill";
+const TYPING_TARGETS = "input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]";
 
 function ItemChip({ icon: Icon, tint }: { icon: LucideIcon; tint: string }) {
   return (
@@ -65,6 +64,7 @@ export function CommandSearch({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [essentialsOpen, setEssentialsOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -77,6 +77,24 @@ export function CommandSearch({ className }: { className?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const openUnlessHandled = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.defaultPrevented) return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    const onSlash = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || (target instanceof Element && target.closest(TYPING_TARGETS))) return;
+      window.addEventListener("keydown", openUnlessHandled, { once: true });
+    };
+    document.addEventListener("keydown", onSlash);
+    return () => {
+      document.removeEventListener("keydown", onSlash);
+      window.removeEventListener("keydown", openUnlessHandled);
+    };
+  }, []);
+
   const changeOpen = (next: boolean) => {
     setOpen(next);
     if (!next) setQuery("");
@@ -87,20 +105,20 @@ export function CommandSearch({ className }: { className?: string }) {
     router.push(href);
   };
 
-  const tokens = searchTokens(query);
-  const searching = tokens.length > 0;
+  const search = parseSearch(query);
+  const { tokens } = search;
+  const scoped = isScopedSearch(search);
+  const searching = tokens.length > 0 || scoped;
+  const matchesCommand = (label: string) => !scoped && matchesLabel(label, tokens);
   const groups = open && searching ? searchVault(state, query, { masked }) : [];
   const recent = open && !searching ? getRecentItems(state, meta, 5) : [];
-  const navMatches = searching ? allNavItems.filter((item) => matchesLabel(item.label, tokens)) : allNavItems;
-  const settingMatches = searching ? settingsLinks.filter((item) => matchesLabel(`${item.label} ${item.description}`, tokens)) : [];
+  const navMatches = searching ? allNavItems.filter((item) => matchesCommand(item.label)) : allNavItems;
+  const settingMatches = searching ? settingsLinks.filter((item) => matchesCommand(`${item.label} ${item.description}`)) : [];
   const passwordKeys = new Set(groups.find((group) => group.collection === "credentials")?.results.map((result) => result.key));
   const copyable = state.credentials
     .filter((credential) => credential.password && passwordKeys.has(refKey({ collection: "credentials", id: credential.id })))
     .slice(0, COPY_LIMIT);
-  const addMatches = searching ? addActions.filter((item) => matchesLabel(item.addLabel ?? "", tokens)) : addActions;
-  const reminders = searching
-    ? state.reminders.filter((reminder) => matchesLabel(reminder.title, tokens)).slice(0, REMINDER_LIMIT)
-    : [];
+  const addMatches = searching ? addActions.filter((item) => matchesCommand(item.addLabel ?? "")) : addActions;
   const dark = resolvedTheme === "dark";
   const actions = [
     { id: "lock", label: "Lock vault", icon: Lock, run: () => lock() },
@@ -114,10 +132,11 @@ export function CommandSearch({ className }: { className?: string }) {
         toast(masked ? "Sensitive values shown until Vault locks" : "Sensitive values hidden");
       },
     },
+    { id: "essentials", label: "Essentials sheet", icon: HeartPulse, run: () => setEssentialsOpen(true) },
     ...(isDesktop ? [{ id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, run: () => setShortcutsOpen(true) }] : []),
   ];
-  const actionMatches = searching ? actions.filter((action) => matchesLabel(action.label, tokens)) : actions;
-  const total = countResults(groups) + reminders.length;
+  const actionMatches = searching ? actions.filter((action) => matchesCommand(action.label)) : actions;
+  const total = countResults(groups);
 
   const run = (action: () => void) => {
     changeOpen(false);
@@ -180,7 +199,9 @@ export function CommandSearch({ className }: { className?: string }) {
             <CommandEmpty className="px-4 py-8 text-center text-sm text-muted-foreground">
               No results for <span className="font-medium text-foreground">“{query.trim()}”</span>
               <span className="mt-1 block text-xs">Try a name, tag, bank, last four digits or a word from a note.</span>
+              <span className="mt-1 block text-xs">Start with card:, doc: or pw: to search one type, or # for a tag.</span>
             </CommandEmpty>
+            {!searching && <p className="px-3 pt-2 text-xs text-muted-foreground">Start with card:, doc: or pw: to search one type, or # for a tag.</p>}
             {recent.length > 0 && (
               <CommandGroup heading="Recent">
                 {recent.map((item) => (
@@ -216,19 +237,6 @@ export function CommandSearch({ className }: { className?: string }) {
                     <span className="flex min-w-0 flex-1 flex-col leading-tight">
                       <span className="truncate text-sm font-medium">{credential.name}</span>
                       <span className="truncate text-xs text-muted-foreground">{credential.username}</span>
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {reminders.length > 0 && (
-              <CommandGroup heading="Bills & dates">
-                {reminders.map((reminder) => (
-                  <CommandItem key={reminder.id} value={`reminder:${reminder.id}`} onSelect={() => go(reminderHref(reminder.id))} className={itemClass}>
-                    <ItemChip icon={reminder.bill ? ReceiptText : CalendarClock} tint={reminderTint} />
-                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                      <span className="truncate text-sm font-medium">{reminder.title}</span>
-                      <span className="truncate text-xs text-muted-foreground tabular-nums">{reminderWhen(reminder)}</span>
                     </span>
                   </CommandItem>
                 ))}
@@ -280,6 +288,7 @@ export function CommandSearch({ className }: { className?: string }) {
         </Command>
       </CommandDialog>
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <EssentialsSheet open={essentialsOpen} onOpenChange={setEssentialsOpen} />
     </>
   );
 }

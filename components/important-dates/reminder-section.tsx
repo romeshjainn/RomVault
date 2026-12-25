@@ -13,6 +13,9 @@ import type { DueDebt } from "@/components/important-dates/debt-due";
 
 type ReminderSectionProps = {
   status: ReminderStatus;
+  id?: string;
+  label?: string;
+  note?: ReactNode;
   reminders: Reminder[];
   now: Date;
   forceOpen: boolean;
@@ -27,7 +30,7 @@ type ReminderSectionProps = {
   show?: boolean;
 };
 
-export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete, debts = [], cardBills = [], onMarkPaid, onAddBill, show = false }: ReminderSectionProps) {
+export function ReminderSection({ status, id = status, label = reminderStatuses[status], note, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete, debts = [], cardBills = [], onMarkPaid, onAddBill, show = false }: ReminderSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const count = reminders.length + (status === "completed" ? 0 : debts.length + cardBills.length);
   if (count === 0) return null;
@@ -55,10 +58,10 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
 
   const collapsible = status === "completed" && !forceOpen;
   const open = !collapsible || expanded;
-  const headingId = `reminders-${status}`;
+  const headingId = `reminders-${id}`;
   const heading = (
     <>
-      <span className={cn(status !== "upcoming" && reminderToneClass[status])}>{reminderStatuses[status]}</span>
+      <span className={cn(status !== "upcoming" && reminderToneClass[status])}>{label}</span>
       <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
     </>
   );
@@ -80,7 +83,10 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
             />
           </button>
         ) : (
-          <span className="flex items-center gap-2">{heading}</span>
+          <span className="flex flex-wrap items-center gap-x-2">
+            {heading}
+            {note && <span className="ml-auto text-xs font-normal text-muted-foreground">{note}</span>}
+          </span>
         )}
       </h3>
       {open && (

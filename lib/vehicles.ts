@@ -213,6 +213,34 @@ export function vehiclePapers(vehicles: Vehicle[], query: string): VehiclePaper[
   );
 }
 
+export function vehiclePaperDocument(vehicle: Vehicle, paper: VehicleDocument): VaultDocument {
+  const facts = [
+    { id: "vehicle", label: "Vehicle", value: vehicleName(vehicle) },
+    { id: "registration", label: "Registration number", value: vehicle.registrationNumber },
+  ];
+  return {
+    id: paper.id,
+    type: "custom",
+    customTypeLabel: documentKinds[paper.kind].label,
+    title: paper.title,
+    holder: "",
+    number: "",
+    issuer: "",
+    values: {},
+    customFields: facts.filter((fact) => fact.value),
+    expiresOn: documentExpiry(vehicle, paper),
+    files: [paper.file],
+    updatedAt: paper.addedOn,
+  };
+}
+
+export function withRenewal(vehicle: Vehicle, key: Renewal["key"], date: string, policyNumber = ""): Vehicle {
+  if (key === "insurance") return { ...vehicle, insurance: { ...vehicle.insurance, validTill: date, policyNumber } };
+  if (key === "registration") return { ...vehicle, registration: { ...vehicle.registration, validTill: date } };
+  if (key === "service") return { ...vehicle, service: { ...vehicle.service, nextServiceOn: date } };
+  return { ...vehicle, puc: { certificateNumber: "", centre: "", ...vehicle.puc, validTill: date } };
+}
+
 export function urgentRenewal(renewals: Renewal[]) {
   return renewals.filter((renewal) => renewal.date && needsAttention(renewal)).sort((a, b) => a.date!.localeCompare(b.date!))[0];
 }

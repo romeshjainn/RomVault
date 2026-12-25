@@ -49,9 +49,9 @@ export const navGroups: NavGroup[] = [
   {
     label: "Money & cards",
     items: [
-      { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank", addLabel: "Add wallet or investment" },
+      { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-money", addLabel: "Add wallet or investment" },
       { label: "Bank accounts", href: "/bank-accounts", icon: Landmark, tint: "text-cat-bank", addLabel: "Add bank account" },
-      { label: "Debit cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-card", addLabel: "Add debit card" },
+      { label: "Debit cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-debit", addLabel: "Add debit card" },
       { label: "Credit cards", href: "/credit-cards", icon: CreditCard, tint: "text-cat-card", addLabel: "Add credit card" },
     ],
   },
@@ -76,10 +76,10 @@ export const quickAddMain: QuickAddItem[] = [
 ];
 
 export const quickAddMore: QuickAddItem[] = [
-  { label: "Debit card", href: "/debit-cards?new=1", icon: WalletCards, tint: "text-cat-card" },
+  { label: "Debit card", href: "/debit-cards?new=1", icon: WalletCards, tint: "text-cat-debit" },
   { label: "Bank account", href: "/bank-accounts?new=1", icon: Landmark, tint: "text-cat-bank" },
   { label: "Vehicle", href: "/vehicle?new=1", icon: Car, tint: "text-cat-vehicle" },
-  { label: "Wallet or investment", href: "/money?new=1", icon: IndianRupee, tint: "text-cat-bank" },
+  { label: "Wallet or investment", href: "/money?new=1", icon: IndianRupee, tint: "text-cat-money" },
   { label: "Email or mobile number", href: "/emails-mobile?new=1", icon: Contact, tint: "text-cat-contact" },
 ];
 

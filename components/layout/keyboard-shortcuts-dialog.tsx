@@ -9,8 +9,9 @@ type KeyboardShortcutsDialogProps = {
 };
 
 const shortcuts = [
-  { key: "K", label: "Search your vault and run actions" },
-  { key: "B", label: "Expand or collapse the sidebar" },
+  { key: "K", modified: true, label: "Search your vault and run actions" },
+  { key: "/", modified: false, label: "Search this screen, or your vault if it has no search" },
+  { key: "B", modified: true, label: "Expand or collapse the sidebar" },
 ];
 
 export function KeyboardShortcutsDialog({ open, onOpenChange }: KeyboardShortcutsDialogProps) {
@@ -29,7 +30,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }: KeyboardShortcut
               <dt>{shortcut.label}</dt>
               <dd>
                 <kbd className="rounded-md border bg-muted px-1.5 font-mono text-xs leading-5">
-                  {modifier}
+                  {shortcut.modified && modifier}
                   {shortcut.key}
                 </kbd>
               </dd>

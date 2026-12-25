@@ -62,7 +62,7 @@ export function SidebarNav({ onNavigate, collapsed = false, dueCount, className,
           <>
             <span className="flex-1 truncate">{item.label}</span>
             {due > 0 && (
-              <span className="rounded-full bg-warning/12 px-1.5 font-mono text-xs leading-5 text-warning tabular-nums">
+              <span className="rounded-full bg-warning/10 px-1.5 font-mono text-xs leading-5 text-warning tabular-nums">
                 <span aria-hidden>{due} due</span>
                 <span className="sr-only">{plural(due, "reminder")} due</span>
               </span>

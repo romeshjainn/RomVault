@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { plural } from "@/lib/format";
+import { SCHEMA_MIGRATIONS } from "@/lib/migrations/schema-list";
+import { pendingSchema } from "@/lib/migrations/schema-status";
 import { ErrorLogSection } from "@/components/about/error-log-section";
 import { MigrationsSection } from "@/components/about/migrations-section";
+import type { SchemaCheck } from "@/components/about/use-schema-statuses";
 
-export function AdvancedSection({ children }: { children?: React.ReactNode }) {
-  const [pending, setPending] = useState(0);
+export function AdvancedSection({ schema, children }: { schema: SchemaCheck; children?: React.ReactNode }) {
+  const pending = pendingSchema(SCHEMA_MIGRATIONS, schema.statuses).length;
   const [errors, setErrors] = useState(0);
   const counts = [pending > 0 && `${plural(pending, "migration")} pending`, errors > 0 && plural(errors, "error")].filter(Boolean).join(" · ");
 
@@ -21,7 +24,7 @@ export function AdvancedSection({ children }: { children?: React.ReactNode }) {
         <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-6 pt-4">
-        <MigrationsSection onPendingChange={setPending} />
+        <MigrationsSection schema={schema} />
         <ErrorLogSection onCountChange={setErrors} />
         {children}
       </div>

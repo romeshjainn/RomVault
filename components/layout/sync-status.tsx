@@ -11,6 +11,7 @@ import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { isSessionEndedCode } from "@/lib/sync/errors";
 import type { SyncStatus as SyncStatusValue } from "@/lib/sync/types";
 import { cn } from "@/lib/utils";
+import { Count } from "@/components/common/count";
 
 export type SyncIndicatorState = "synced" | "syncing" | "pending" | "offline" | "failed" | "session";
 
@@ -19,6 +20,8 @@ type SyncStatusProps = {
   onRetry: () => unknown;
   onSessionEnded?: () => unknown;
   className?: string;
+  review?: React.ReactNode;
+  reviewCount?: number;
 };
 
 type Presentation = {
@@ -116,7 +119,7 @@ function subscribeDesktop(onChange: () => void) {
 
 const isCompact = () => window.matchMedia?.(DESKTOP_QUERY).matches === false;
 
-export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncStatusProps) {
+export function SyncStatus({ status, onRetry, onSessionEnded, className, review, reviewCount = 0 }: SyncStatusProps) {
   const online = useOnlineStatus();
   const compact = useSyncExternalStore(subscribeDesktop, isCompact, () => false);
   const [open, setOpen] = useState(false);
@@ -173,7 +176,7 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
     </span>
   );
 
-  if (compact) {
+  if (compact || reviewCount > 0 || open) {
     return (
       <>
         <Popover open={open} onOpenChange={setOpen}>
@@ -181,11 +184,16 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
             <Button
               variant="ghost"
               aria-busy={busy || undefined}
-              aria-label={`Sync status: ${label}. ${lastSync}.`}
+              aria-label={`Sync status: ${label}. ${lastSync}.${reviewCount > 0 ? ` ${reviewCount} to review.` : ""}`}
               data-state-sync={state}
               className={buttonClass}
             >
               {content}
+              {reviewCount > 0 && (
+                <Count variant="badge" tone="warning" aria-hidden>
+                  {reviewCount}
+                </Count>
+              )}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" sideOffset={8} aria-label="Sync status" className="gap-3 p-3">
@@ -194,13 +202,14 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
               <PopoverDescription>{description}</PopoverDescription>
               <PopoverDescription className="text-xs">{lastSync}</PopoverDescription>
             </PopoverHeader>
+            {reviewCount > 0 && review}
             <div className="flex flex-col gap-2">
               {!unavailable && (
-                <Button className="h-11" onClick={handleClick} disabled={busy}>
+                <Button className="h-11 md:h-9" onClick={handleClick} disabled={busy}>
                   {busy ? "Syncing…" : state === "session" && onSessionEnded ? "Sign in again" : "Sync now"}
                 </Button>
               )}
-              <Button asChild variant="outline" className="h-11">
+              <Button asChild variant="outline" className="h-11 md:h-9">
                 <Link href="/settings/data" onClick={() => setOpen(false)}>
                   Open Data & offline
                 </Link>

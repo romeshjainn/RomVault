@@ -13,6 +13,8 @@ import {
   validateVehicleForm,
   vehicleFormValues,
   vehicleName,
+  vehiclePaperDocument,
+  withRenewal,
   withKindExpiry,
   type VehicleFormValues,
 } from "@/lib/vehicles";
@@ -186,5 +188,25 @@ describe("document slots and expiry", () => {
     expect(guessDocumentKind("job card 40k service.pdf")).toBe("service");
     expect(guessDocumentKind("scan0001.pdf")).toBe("other");
     expect(guessDocumentKind("circus.pdf")).toBe("other");
+  });
+});
+
+describe("renewals and paper sharing", () => {
+  it("sets the renewed date and policy number", () => {
+    const v = vehicle();
+    expect(withRenewal(v, "insurance", "2028-01-01", "AB-1").insurance).toMatchObject({ validTill: "2028-01-01", policyNumber: "AB-1" });
+    expect(withRenewal(v, "registration", "2040-01-01").registration.validTill).toBe("2040-01-01");
+    expect(withRenewal(v, "service", "2027-05-01").service.nextServiceOn).toBe("2027-05-01");
+    expect(withRenewal(vehicle({ puc: undefined }), "puc", "2027-06-01").puc).toEqual({ certificateNumber: "", centre: "", validTill: "2027-06-01" });
+  });
+
+  it("describes a vehicle paper as a shareable document without changing the vehicle", () => {
+    const file = { id: "f1", name: "rc.pdf", kind: "pdf" as const, sizeKb: 4 };
+    const paper = { id: "vd-1", kind: "rc" as const, title: "RC card", file, addedOn: "2026-01-02" };
+    const v = vehicle({ documents: [paper] });
+    const doc = vehiclePaperDocument(v, paper);
+    expect(doc).toMatchObject({ id: "vd-1", type: "custom", title: "RC card", customTypeLabel: "Registration certificate", files: [file] });
+    expect(doc.customFields.map((field) => field.value)).toContain(v.registrationNumber);
+    expect(v.documents).toEqual([paper]);
   });
 });

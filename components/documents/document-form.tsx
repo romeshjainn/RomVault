@@ -15,6 +15,7 @@ import {
   documentTypes,
   getDocumentType,
   titleFromFileName,
+  type MissingPart,
   validateDocumentField,
 } from "@/lib/document-types";
 import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
@@ -60,6 +61,7 @@ type DocumentFormProps = {
   holder: string;
   tagSuggestions?: string[];
   template?: DocumentTemplate;
+  focus?: MissingPart;
   onSubmit: (document: VaultDocument, options: DocumentSubmit) => void;
 };
 
@@ -70,7 +72,7 @@ const numberClass = "h-12 font-mono text-base tracking-wider tabular-nums md:h-1
 
 const MORE_KEYS = ["holder", "issuer", "issuedOn", "tags", "set"];
 
-export function DocumentForm({ id, document, holder, tagSuggestions = [], template, onSubmit }: DocumentFormProps) {
+export function DocumentForm({ id, document, holder, tagSuggestions = [], template, focus, onSubmit }: DocumentFormProps) {
   const details = usePersonalDetails();
   const { documents } = useVault();
   const { related } = useRelations(document ? { collection: "documents", id: document.id } : null);
@@ -99,7 +101,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
   const [uploading, setUploading] = useState(false);
   useReportBusy(uploading ? "Uploading…" : null);
   const [errors, setErrors] = useState<Errors>({});
-  const [sections, setSections] = useState<string[]>(() => (set || linkedIds.length > 0 ? ["more"] : []));
+  const [sections, setSections] = useState<string[]>(() => (set || linkedIds.length > 0 || focus?.startsWith("field:") ? ["more"] : []));
   const [fileTitle, setFileTitle] = useState("");
   const [focusTick, setFocusTick] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -122,6 +124,16 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
   useEffect(() => {
     if (template) formRef.current?.scrollIntoView?.({ block: "start" });
   }, [template]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const target =
+      focus === "file"
+        ? formRef.current?.querySelector<HTMLElement>("[data-slot=document-files] :is(button, input:not([tabindex='-1']))")
+        : globalThis.document.getElementById(`${id}-${focus === "expiry" ? "expires" : focus.replace("field:", "")}`);
+    target?.focus();
+    target?.scrollIntoView?.({ block: "center" });
+  }, [focus, id]);
 
   useEffect(() => {
     removeRef.current = remove;
@@ -343,7 +355,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
 
   return (
     <form ref={formRef} id={id} onSubmit={submit} noValidate className="space-y-5">
-      <div className="space-y-2">
+      <div className="space-y-2" data-slot="document-files">
         <FileDropzone files={files} onChange={changeFiles} onBusyChange={onBusyChange} />
         {errors.files && (
           <p data-invalid-anchor tabIndex={-1} role="alert" className="text-xs text-destructive outline-none">

@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, CloudUpload, Copy, CreditCard, History, Landmark, MessageSquareText, PencilLine, Wallet } from "lucide-react";
-import { formatDate, formatDateTime, formatInr, localDateIso, plural } from "@/lib/format";
+import { ArrowRight, CloudUpload, Copy, CreditCard, History, Landmark, MessageSquareText, PencilLine, Search, Wallet } from "lucide-react";
+import { daysUntil, formatDate, formatDateTime, formatInr, localDateIso, plural } from "@/lib/format";
 import { useCopy } from "@/lib/use-copy";
 import { useToday } from "@/lib/use-today";
 import type { Transaction, TransactionKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePendingTransactions, useVault, useVaultSync } from "@/lib/vault-store";
+import { bankFlows, sumMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FilterChip } from "@/components/common/filter-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedControl } from "@/components/common/segmented-control";
@@ -70,6 +73,25 @@ function byNewest(a: Transaction, b: Transaction) {
   return b.at.localeCompare(a.at);
 }
 
+const ALL_ACCOUNTS = "all";
+
+function amountIn(entry: Transaction) {
+  return entry.source === "sms" ? entry.amount : entry.delta !== undefined ? Math.abs(entry.delta) : entry.amount;
+}
+
+function matchesSearch(entry: Transaction, query: string) {
+  const term = query.trim().toLowerCase();
+  if (!term) return true;
+  const digits = term.replace(/[₹,\s]/g, "");
+  if (/^\d+(\.\d*)?$/.test(digits) && amountIn(entry)?.toFixed(2).startsWith(digits)) return true;
+  return `${entry.title} ${describe(entry)}`.toLowerCase().includes(term);
+}
+
+function dayLabel(day: string, today: string) {
+  const offset = daysUntil(day, today);
+  return offset === 0 ? "Today" : offset === -1 ? "Yesterday" : formatDate(day);
+}
+
 function asText(entries: Transaction[]) {
   return entries
     .map((entry) => {
@@ -85,7 +107,7 @@ function TransactionRow({ entry, show, pending }: RowProps) {
   const Icon = entry.source === "sms" ? MessageSquareText : targetIcon[entry.target.collection];
   const known = entry.direction !== undefined || (entry.delta ?? 0) !== 0;
   const credit = entry.direction === "credit" || (entry.delta ?? 0) > 0;
-  const delta = entry.source === "sms" ? entry.amount : entry.delta !== undefined ? Math.abs(entry.delta) : entry.amount;
+  const delta = amountIn(entry);
   return (
     <li className="flex min-h-14 items-start gap-3 py-2.5">
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-current/10 text-cat-bank" aria-hidden>
@@ -135,6 +157,8 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
   const [tab, setTab] = useState<Tab>("manual");
   const [limit, setLimit] = useState(PAGE);
   const [kind, setKind] = useState<KindFilter>("all");
+  const [query, setQuery] = useState("");
+  const [account, setAccount] = useState(ALL_ACCOUNTS);
 
   const today = useToday();
   const { copy } = useCopy();
@@ -142,9 +166,18 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
   const pendingIds = new Set(pending.entries.map((entry) => entry.id));
   const manual = [...pending.entries, ...transactions.filter((entry) => entry.source !== "sms")].filter(ofTarget).sort(byNewest);
   const sms = transactions.filter((entry) => entry.source === "sms" && ofTarget(entry)).sort(byNewest);
-  const list = (tab === "manual" ? manual : sms).filter((entry) => inKindFilter(entry, kind));
+  const inTab = tab === "manual" ? manual : sms;
+  const accounts = [...new Map([...inTab].reverse().map((entry) => [entry.target.id, entry.title]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const chosen = accounts.some(([id]) => id === account) ? account : ALL_ACCOUNTS;
+  const list = inTab.filter((entry) => inKindFilter(entry, kind) && matchesSearch(entry, query) && (chosen === ALL_ACCOUNTS || entry.target.id === chosen));
+  const narrowed = Boolean(query.trim()) || chosen !== ALL_ACCOUNTS;
+  const flows = bankFlows([...transactions, ...pending.entries]);
   const visible = list.slice(0, limit);
   const days = [...new Set(visible.map((entry) => localDateIso(new Date(entry.at))))];
+
+  function dayNet(day: string) {
+    return sumMoney(list.filter((entry) => localDateIso(new Date(entry.at)) === day).map((entry) => flows.get(entry.id)));
+  }
 
   async function syncRecords() {
     try {
@@ -189,6 +222,7 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
         onValueChange={(next) => {
           setTab(next);
           setKind("all");
+          setAccount(ALL_ACCOUNTS);
           setLimit(PAGE);
         }}
         options={[
@@ -199,6 +233,50 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
       />
 
       {!targetId && show && <MoneyFlow transactions={transactions} today={today} />}
+
+      {inTab.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setLimit(PAGE);
+              }}
+              placeholder="Search by name or amount"
+              aria-label="Search transactions"
+              autoComplete="off"
+              enterKeyHint="search"
+              className="h-11 pl-9 text-base md:h-9 md:text-sm"
+            />
+          </div>
+          {!targetId && accounts.length > 1 && (
+            <Select
+              value={chosen}
+              onValueChange={(next) => {
+                setAccount(next);
+                setLimit(PAGE);
+              }}
+            >
+              <SelectTrigger aria-label="Account" className="w-full data-[size=default]:h-11 sm:w-48 md:data-[size=default]:h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_ACCOUNTS} className="min-h-11 md:min-h-8">
+                  All accounts
+                </SelectItem>
+                {accounts.map(([id, title]) => (
+                  <SelectItem key={id} value={id} className="min-h-11 md:min-h-8">
+                    {title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      )}
 
       {tab === "manual" && (
       <div role="group" aria-label="Filter by type" className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -225,9 +303,11 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
       ) : list.length === 0 ? (
         <div className="mt-3 flex flex-col items-center rounded-lg border border-dashed px-4 py-8 text-center">
           <History className="size-5 text-muted-foreground" aria-hidden />
-          <p className="mt-2 text-sm font-medium">{kind !== "all" ? `No ${kindFilters[kind].toLowerCase()} transactions yet` : tab === "manual" ? "No manual changes yet" : "No SMS transactions yet"}</p>
+          <p className="mt-2 text-sm font-medium">{narrowed ? "No matching transactions" : kind !== "all" ? `No ${kindFilters[kind].toLowerCase()} transactions yet` : tab === "manual" ? "No manual changes yet" : "No SMS transactions yet"}</p>
           <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-            {tab === "manual"
+            {narrowed
+              ? "Try another name, amount or account."
+              : tab === "manual"
               ? "Balance updates, spends and edits you make will show here."
               : "Transactions read from bank SMS on your Android phone will show here."}
           </p>
@@ -236,7 +316,15 @@ export function TransactionHistory({ show, targetId }: { show: boolean; targetId
         <>
           {days.map((day) => (
             <div key={day} className="mt-3">
-              <h3 className="text-xs font-medium text-muted-foreground">{formatDate(day)}</h3>
+              <div className="flex items-baseline justify-between gap-3 text-xs font-medium text-muted-foreground">
+                <h3>{dayLabel(day, today)}</h3>
+                {dayNet(day) !== 0 && (
+                  <p>
+                    Net <span className="font-mono">{dayNet(day) > 0 ? "+" : "−"}</span>
+                    <Amount value={Math.abs(dayNet(day))} show={show} />
+                  </p>
+                )}
+              </div>
               <ul className="divide-y">
                 {visible
                   .filter((entry) => localDateIso(new Date(entry.at)) === day)

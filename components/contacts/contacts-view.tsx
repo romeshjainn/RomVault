@@ -50,6 +50,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   const [defaultKind, setDefaultKind] = useState<ContactKind>("email");
   const [prevLink, setPrevLink] = useState({ initialId, startAdding });
   const [pendingId, setPendingId] = useState(linked ? undefined : initialId);
+  const [checklist, setChecklist] = useState<Record<string, ReadonlySet<string>>>({});
 
   if (prevLink.initialId !== initialId || prevLink.startAdding !== startAdding) {
     setPrevLink({ initialId, startAdding });
@@ -154,6 +155,15 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
     if (isNew) setSelectedId(contact.id);
   }
 
+  function toggleChecked(contactId: string, href: string, checked: boolean) {
+    setChecklist((current) => {
+      const next = new Set(current[contactId]);
+      if (checked) next.add(href);
+      else next.delete(href);
+      return { ...current, [contactId]: next };
+    });
+  }
+
   function requestDelete(contact: Contact) {
     setDetailOpen(false);
     const uses = usage.get(contact.id) ?? [];
@@ -178,6 +188,15 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
         onEdit={() => selected && openForm(selected)}
         onMakePrimary={() => selected && makePrimary(selected)}
         onDelete={() => selected && requestDelete(selected)}
+        checklist={
+          selected
+            ? {
+                uses: usage.get(selected.id) ?? [],
+                checked: checklist[selected.id] ?? new Set(),
+                onCheckedChange: (href, checked) => toggleChecked(selected.id, href, checked),
+              }
+            : undefined
+        }
       />
       <ContactForm
         key={formKey}

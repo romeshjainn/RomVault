@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { ChevronDown, ClipboardCopy, Plus, Share2, Star, Trash2 } from "lucide-react";
+import { BadgeCheck, ChevronDown, ClipboardCopy, Plus, Share2, Trash2 } from "lucide-react";
 import type { BankAccount, Contact, CreditCard, DebitCard } from "@/lib/types";
 import { bankFace, bankNameOf, banks } from "@/lib/banks";
 import { endingOf, formatDate, lastFour, plural } from "@/lib/format";
@@ -116,7 +116,7 @@ export function BankAccountDetails({
           menuActions={[
             { id: "copy", label: "Copy full details", icon: ClipboardCopy, onSelect: onCopy },
             { id: "share", label: "Share details", icon: Share2, onSelect: onShare },
-            { id: "primary", label: "Make primary", icon: Star, onSelect: onMakePrimary, hidden: Boolean(account.primary) },
+            { id: "primary", label: "Make primary", icon: BadgeCheck, onSelect: onMakePrimary, hidden: Boolean(account.primary) },
             {
               id: "delete",
               label: debitCards.length > 0 ? `Delete account and ${plural(debitCards.length, "debit card")}` : "Delete account",

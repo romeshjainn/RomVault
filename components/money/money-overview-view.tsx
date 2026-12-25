@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDownUp, ArrowLeftRight, Plus, Wallet, Zap } from "lucide-react";
 import type { MoneyCategoryId, MoneyCountable } from "@/lib/types";
-import { formatRelative } from "@/lib/format";
+import { formatRelative, localDateIso } from "@/lib/format";
 import {
   DEFAULT_MONEY_ORDER,
   getFinancialSummary,
@@ -19,7 +19,7 @@ import {
   getMoveSources,
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { daysLeftLabel, getOpenBills, summarizeBills } from "@/lib/card-bills";
+import { daysLeftLabel, duesBefore, getOpenBills, summarizeBills } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
 import { nextSalary } from "@/lib/finance/selectors";
 import { formatDate } from "@/lib/format";
@@ -113,6 +113,9 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const bills = getOpenBills(state.creditCards, today);
   const dues = summarizeBills(bills).due;
   const nextBill = bills[0];
+  const [year, month] = today.split("-").map(Number);
+  const monthEnd = localDateIso(new Date(year, month, 0));
+  const outflow = duesBefore(state.reminders, bills, monthEnd);
   const salary = nextSalary(state, today);
   const cardAmount = dues || outstanding || surplus;
   const cardState = dues > 0 ? "Due" : outstanding > 0 ? "Owed" : surplus > 0 ? "Credit balance" : "Nothing to pay";
@@ -356,6 +359,18 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
           )}
         </div>
       </section>
+
+      {outflow.total > 0 && (
+        <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground shadow-card">
+          <Amount value={outflow.total} show={show} className="font-medium text-foreground" /> in bills and card dues before {formatDate(monthEnd)}
+          {state.bankAccounts.length > 0 && (
+            <>
+              {" · "}
+              <Amount value={byCategory.bank} show={show} className="font-medium text-foreground" /> in bank
+            </>
+          )}
+        </p>
+      )}
 
       <SmsSyncStatus />
 

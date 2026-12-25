@@ -3,7 +3,7 @@
 import { CircleCheck, MoreHorizontal, Pencil, Trash2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Debt } from "@/lib/types";
-import { daysUntil, formatShortDate, todayIso } from "@/lib/format";
+import { daysUntil, formatShortDate, localDateIso, todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Amount } from "@/components/money/amount";
@@ -55,6 +55,7 @@ export function DebtList({ debts, show, onEdit, onPay, onSettle, onDelete, class
                 {progress && (
                   <span className="block text-xs text-muted-foreground">
                     <Amount value={debt.amount} show={show} /> left of <Amount value={progress.total} show={show} />
+                    {debt.createdAt && ` · since ${formatShortDate(localDateIso(new Date(debt.createdAt)))}`}
                   </span>
                 )}
                 {progress && show && (

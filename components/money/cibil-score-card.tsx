@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Gauge, Pencil, Plus } from "lucide-react";
+import { Gauge, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { formatDate, todayIso } from "@/lib/format";
 import { validateCibilScore, validateDate } from "@/lib/validation";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass } from "@/components/common/form-field";
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
@@ -74,6 +76,11 @@ export function CibilScoreCard() {
   const [open, setOpen] = useState(false);
   const { cibilScore, cibilUpdatedOn } = profile;
 
+  function remove() {
+    actions.updateProfile({ cibilScore: undefined, cibilUpdatedOn: undefined });
+    toastWithUndo("CIBIL score removed", () => actions.updateProfile({ cibilScore, cibilUpdatedOn }));
+  }
+
   return (
     <section aria-labelledby="cibil-heading" className="rounded-xl border bg-card shadow-card">
       <div className="flex min-h-14 items-center gap-3 py-1.5 pr-2 pl-4 md:pl-5">
@@ -98,6 +105,21 @@ export function CibilScoreCard() {
         >
           {cibilScore === undefined ? <Plus aria-hidden /> : <Pencil aria-hidden />}
         </Button>
+        {cibilScore !== undefined && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="-ml-2 size-11 text-muted-foreground md:size-9" aria-label="CIBIL score actions">
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem className="min-h-11 md:min-h-8" variant="destructive" onSelect={remove}>
+                <Trash2 aria-hidden />
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
 
       <FormOverlay

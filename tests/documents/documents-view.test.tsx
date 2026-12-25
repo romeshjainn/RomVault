@@ -502,4 +502,36 @@ describe("DocumentsView", () => {
     expect(rowTitles()).toEqual(["Passport"]);
     expect(byText(container, "[data-slot=vehicle-alert]", /PUC/)).toBeTruthy();
   });
+
+  it("says when only vehicle papers match a search", async () => {
+    const car = {
+      id: "v1",
+      type: "car",
+      make: "Hyundai",
+      model: "Creta",
+      registrationNumber: "MH04AB1234",
+      fuel: "Petrol",
+      specs: {},
+      registration: {},
+      ownership: {},
+      insurance: {},
+      service: {},
+      documents: [{ id: "p", kind: "other", title: "Loan letter", addedOn: "2026-01-01", file: file("f-p", "loan.pdf") }],
+      customFields: [],
+      updatedAt: "2026-11-01T10:00:00.000Z",
+    } as unknown as Vehicle;
+    await mount({}, fixtures(), [car]);
+    await type(container.querySelector<HTMLInputElement>('input[aria-label="Search documents"]')!, "loan");
+    expect(container.textContent).toContain("No documents match · 1 vehicle paper matches");
+    expect(container.textContent).not.toContain("0 documents");
+  });
+
+  it("opens the form on the missing detail picked from the detail sheet", async () => {
+    await mount({ initialId: "d-policy" });
+    const sheet = await waitForDialog("Star Health");
+    await click(byLabel(sheet, "Add file"));
+    await waitForDialog("Edit Star Health");
+    await waitFor(() => Boolean(document.activeElement?.closest("[data-slot=document-files]")));
+  });
 });
+

@@ -30,7 +30,7 @@ import { DetailOverlay } from "@/components/common/detail-overlay";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { ChecklistView } from "@/components/notes/checklist-view";
 import { LinkPreview } from "@/components/notes/link-preview";
-import { LinkedText } from "@/components/notes/linked-text";
+import { NoteText } from "@/components/notes/note-text";
 import { NoteTypeChip } from "@/components/notes/note-type-chip";
 import { normalizeUrl } from "@/lib/validation/url";
 
@@ -171,7 +171,7 @@ export function NoteDetail({
               </Button>
             </div>
             <div className="rounded-lg border bg-card p-3 md:p-4">
-              <LinkedText text={note.content} className="max-w-prose text-sm leading-relaxed" />
+              <NoteText text={note.content} className="max-w-prose text-sm leading-relaxed" />
             </div>
           </section>
         )}

@@ -16,6 +16,7 @@ export function SetupChecklist({ counts, className }: { counts: Record<string, n
   const steps = [
     { label: "Add an ID document", href: "/documents?new=1", done: counts["/documents"] > 0 },
     { label: "Add a bank account", href: "/bank-accounts?new=1", done: counts["/bank-accounts"] > 0 },
+    { label: "Set up salary", href: "/notes/dates", done: state.reminders.some((reminder) => reminder.salary) },
     { label: "Save a password", href: "/passwords?new=1", done: counts["/passwords"] > 0 },
     { label: "Download your first backup", href: "/settings/data", done: Boolean(lastBackupAt) },
   ];

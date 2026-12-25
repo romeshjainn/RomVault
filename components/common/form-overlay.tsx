@@ -129,6 +129,7 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
       description={discardMessage ?? DISCARD_DESCRIPTION}
       confirmLabel="Discard changes"
       cancelLabel="Keep editing"
+      tone="default"
       onConfirm={() => {
         setConfirming(false);
         onOpenChange(false);

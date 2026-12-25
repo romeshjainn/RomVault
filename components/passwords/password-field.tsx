@@ -74,7 +74,7 @@ export function PasswordField({ password, reveal, onCopied }: PasswordFieldProps
           onClick={() => void toggle()}
           className={cn(iconButton, "active:not-aria-[haspopup]:translate-y-0")}
         >
-          {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {revealed ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
         </Button>
         <Button
           variant="ghost"

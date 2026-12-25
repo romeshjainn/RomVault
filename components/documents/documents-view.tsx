@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, SearchX, Upload } from "lucide-react";
+import { ChevronRight, FileText, SearchX, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { toastWithUndo } from "@/components/common/undo-toast";
-import { ShareRequestError } from "@/lib/sharing/client";
-import type { Share, VaultDocument } from "@/lib/types";
+import type { VaultDocument } from "@/lib/types";
 import {
   allDocumentTags,
   documentExpiryStatus,
@@ -22,14 +22,14 @@ import {
   sortDocuments,
   type DocumentSort,
 } from "@/lib/document-types";
-import { formatDateTime, nowIso, plural } from "@/lib/format";
+import { nowIso, plural } from "@/lib/format";
+import type { MissingPart } from "@/lib/document-types";
 import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
 import { byId, getExpiringItems, isShareLive, type ExpiringItem } from "@/lib/selectors";
 import { vehiclePapers, type VehiclePaper } from "@/lib/vehicles";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { ALL_TAGS, DocumentToolbar, type DocumentFilter } from "@/components/documents/document-toolbar";
@@ -42,6 +42,7 @@ import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/comp
 import { useSaveDocument } from "@/components/documents/use-save-document";
 import { useDownloadFiles } from "@/components/files/use-download-files";
 import { useAttachFiles } from "@/components/files/use-attach-files";
+import { useOfflineDocuments } from "@/components/files/use-offline-documents";
 import { fileErrorMessage } from "@/components/files/file-errors";
 import { DocumentScanner } from "@/components/scanner/document-scanner";
 import { ImageToPdfSheet } from "@/components/documents/image-to-pdf-sheet";
@@ -54,9 +55,9 @@ type DocumentsViewProps = {
   startAdding?: boolean;
 };
 
-type Panel = "detail" | "edit" | "add" | "share" | "revoke" | null;
+type Panel = "detail" | "edit" | "add" | "share" | null;
 
-type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; revoke?: Share; fileIds?: string[] };
+type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; fileIds?: string[] };
 
 const FORM_ID = "document-form";
 const OVERLAY_EXIT_MS = 200;
@@ -116,6 +117,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const downloadFiles = useDownloadFiles();
   const attach = useAttachFiles();
   const saveDocument = useSaveDocument();
+  const offlineIds = useOfflineDocuments(documents);
   const documentsRef = useRef(documents);
   const [scanner, setScanner] = useState<{ open: boolean; documentId?: string }>({ open: false });
   const [pdfSheet, setPdfSheet] = useState<{ open: boolean; documentId?: string; key: number }>({ open: false, key: 0 });
@@ -128,7 +130,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const [picked, setPicked] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>(panelFor(initialId, startAdding));
   const [subjectId, setSubjectId] = useState<string | null>(initialId ?? null);
-  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number; template?: DocumentTemplate }>({ mode: "add", key: 0 });
+  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number; template?: DocumentTemplate; focus?: MissingPart }>({ mode: "add", key: 0 });
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
 
@@ -175,6 +177,14 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     return result;
   }, [documents, allVehicleAlerts]);
 
+  const completeCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        documentTypes.map((type) => [type.id, documents.filter((doc) => doc.type === type.id && missingParts(doc).length === 0).length])
+      ) as Partial<Record<DocumentFilter, number>>,
+    [documents]
+  );
+
   const tags = useMemo(() => allDocumentTags(documents), [documents]);
   const activeTag = tagFilter !== ALL_TAGS && tags.includes(tagFilter) ? tagFilter : ALL_TAGS;
 
@@ -203,6 +213,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const papers = filter === "all" && activeTag === ALL_TAGS && !selecting
     ? vehiclePapers(vehicles, query).filter((paper) => documents.length === 0 || !hasAlert(paper, vehicleAlerts))
     : [];
+
+  const onlyPapersMatch = visible.length === 0 && Boolean(query.trim()) && papers.length > 0;
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
 
@@ -279,8 +291,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     openAdd(last && templateFrom(last));
   }
 
-  function openEdit() {
-    setForm((current) => ({ mode: "edit", key: current.key + 1 }));
+  function openEdit(focus?: MissingPart) {
+    setForm((current) => ({ mode: "edit", key: current.key + 1, focus }));
     switchTo("edit");
   }
 
@@ -362,18 +374,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     toastWithUndo(`${plural(undo.length, "document")} deleted`, () => undo.reverse().forEach((restore) => restore()), revokedNote(links));
   }
 
-  function confirmRevoke() {
-    if (!share.revoke) return;
-    actions
-      .revokeShare(share.revoke.id)
-      .then(() => toast("Link revoked", { description: "It no longer opens for anyone." }))
-      .catch((error: unknown) =>
-        toast.error("Couldn't revoke the link", {
-          description: error instanceof ShareRequestError ? error.message : "Check your connection and try again.",
-        })
-      );
-  }
-
   function runAction(id: string, action: DocumentAction) {
     const doc = byId(documents, id);
     if (!doc) return;
@@ -415,6 +415,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         <DocumentCategories
           filter={filter}
           counts={counts}
+          complete={completeCounts}
           onFilterChange={changeFilter}
           className="lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start"
         />
@@ -438,11 +439,11 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                   {query.trim() ? "Search results" : filterLabel(filter)}
                 </h2>
                 <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-                  {plural(visible.length, "document")}
+                  {onlyPapersMatch ? `No documents match · ${plural(papers.length, "vehicle paper")} ${papers.length === 1 ? "matches" : "match"}` : plural(visible.length, "document")}
                   {urgencyFilter && vehicleAlerts.length > 0 && ` · ${plural(vehicleAlerts.length, "vehicle renewal")}`}
                   {activeTag !== ALL_TAGS && ` tagged #${activeTag}`}
                 </p>
-                {filtered && !nothingListed && (
+                {filtered && (!nothingListed || onlyPapersMatch) && (
                   <button
                     type="button"
                     onClick={resetFilters}
@@ -453,7 +454,17 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                 )}
               </div>
 
-              {visible.length === 0 && query.trim() && papers.length > 0 ? null : nothingListed ? (
+              {liveShares.length > 0 && !selecting && (
+                <Link
+                  href="/shared"
+                  className="-mt-2 inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
+                >
+                  {plural(liveShares.length, "active share link")}
+                  <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              )}
+
+              {onlyPapersMatch ? null : nothingListed ? (
                 query.trim() || activeTag !== ALL_TAGS || !emptyFilterCopy[filter] ? (
                   <EmptyState
                     icon={SearchX}
@@ -477,6 +488,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                   layout={layout}
                   vehicleAlerts={vehicleAlerts}
                   selectedIds={selecting ? picked : undefined}
+                  offlineIds={offlineIds}
                   onOpen={open}
                   onAction={runAction}
                   onAddToSet={addToSet}
@@ -546,6 +558,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           holder={profile.name}
           tagSuggestions={tags}
           template={editing ? undefined : form.template}
+          focus={editing ? form.focus : undefined}
           onSubmit={save}
         />
       </FormOverlay>
@@ -590,25 +603,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         onCreated={() => {
           if (!share.fromDetail) setSelectMode(false);
         }}
-        onRevoke={(target) => {
-          setShare((current) => ({ ...current, revoke: target }));
-          switchTo("revoke");
-        }}
-      />
-
-      <ConfirmDeleteDialog
-        open={panel === "revoke"}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) switchTo("share");
-        }}
-        title="Revoke this link?"
-        description={
-          share.revoke
-            ? `${share.revoke.link.url.replace("https://", "")} will stop working for anyone who has it. It was set to expire ${formatDateTime(share.revoke.link.expiresAt)}.`
-            : ""
-        }
-        confirmLabel="Revoke"
-        onConfirm={confirmRevoke}
       />
     </div>
   );

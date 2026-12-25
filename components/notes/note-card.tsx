@@ -6,6 +6,7 @@ import { checklistProgress, noteTypes } from "@/lib/notes";
 import { Button } from "@/components/ui/button";
 import { ChecklistView } from "@/components/notes/checklist-view";
 import { LinkPreview } from "@/components/notes/link-preview";
+import { plainNoteText } from "@/components/notes/note-markup";
 import { NoteTypeChip } from "@/components/notes/note-type-chip";
 
 type NoteCardProps = {
@@ -88,7 +89,7 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
             {note.title}
           </button>
         </h3>
-        {note.content && <p className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">{note.content}</p>}
+        {note.content && <p className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">{plainNoteText(note.content)}</p>}
       </div>
 
       {checklist.length > 0 && (

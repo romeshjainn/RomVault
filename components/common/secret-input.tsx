@@ -48,7 +48,7 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
           onClick={() => setShown((current) => !current)}
           className="size-11 text-muted-foreground hover:text-foreground active:not-aria-[haspopup]:translate-y-0 md:size-8"
         >
-          {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {shown ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
         </Button>
         {canCopy && (
           <Button

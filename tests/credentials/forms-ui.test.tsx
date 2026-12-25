@@ -239,6 +239,15 @@ describe("CredentialForm", () => {
     expect(saved.passwordChangedAt).not.toBe(existing.passwordChangedAt);
   });
 
+  it("groups the fields under Sign-in, Recovery and 2FA and Organise", async () => {
+    await act(async () => root.render(<CredentialForm contacts={[]} onSave={() => undefined} />));
+    const sections = [...document.querySelectorAll<HTMLElement>(`#${CREDENTIAL_FORM_ID} > section`)];
+    expect(sections.map((section) => section.querySelector("h3")?.textContent)).toEqual(["Sign-in", "Recovery and 2FA", "Organise"]);
+    expect(sections[0].querySelector("#credential-password")).not.toBeNull();
+    expect(sections[1].querySelector("#credential-two-factor")).not.toBeNull();
+    expect(sections[2].querySelector("#credential-notes")).not.toBeNull();
+  });
+
   it("shows every field in one flow without a More details section", async () => {
     await renderCredentialForm({ contacts: [contact("ct-mail", { value: "me@example.com" })] });
     expect(document.body.textContent).not.toContain("More details");

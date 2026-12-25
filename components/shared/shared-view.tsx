@@ -1,12 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { CloudOff, RotateCw, Search, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useVault } from "@/lib/vault-store";
-import { shareDocuments } from "@/lib/selectors";
+import type { VaultDocument } from "@/lib/types";
 import { shareHeading } from "@/lib/shares";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +15,9 @@ import { ShareDetailSheet } from "@/components/shared/share-detail-sheet";
 import { RevokeShareDialog } from "@/components/shared/revoke-share-dialog";
 import { SharedEmptyState } from "@/components/shared/shared-empty-state";
 import { compareViews, displayShareUrl, type ShareView } from "@/components/shared/share-sync";
+import { shareSubjects } from "@/components/shared/share-subjects";
+import { DocumentPicker } from "@/components/shared/document-picker";
+import { ShareDocumentSheet } from "@/components/documents/share-document-sheet";
 import { useShareViews } from "@/components/shared/use-share-server";
 
 type Tab = "active" | "history";
@@ -26,6 +28,7 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 const PANEL_ID = "shared-links-panel";
+const OVERLAY_EXIT_MS = 200;
 const tabId = (value: Tab) => `shared-tab-${value}`;
 
 type SharedViewProps = { initialId?: string };
@@ -46,6 +49,8 @@ export function SharedView({ initialId }: SharedViewProps) {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [retrying, setRetrying] = useState(false);
+  const [sharePanel, setSharePanel] = useState<"pick" | "share" | null>(null);
+  const [picked, setPicked] = useState<{ ids: string[]; key: number }>({ ids: [], key: 0 });
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ active: null, history: null });
 
   if (initialId !== prevInitialId) {
@@ -67,7 +72,7 @@ export function SharedView({ initialId }: SharedViewProps) {
   const q = query.trim().toLowerCase();
   const visible = sorted
     .filter((view) => (tab === "active") === (view.share.status === "active"))
-    .map((view) => ({ view, documents: shareDocuments(vault, view.share) }))
+    .map((view) => ({ view, documents: shareSubjects(vault, view.share).documents }))
     .filter(({ view, documents }) => {
       if (!q) return true;
       return [view.share.link.recipient ?? "", displayShareUrl(view.share.link.url), ...documents.map((doc) => doc.title)]
@@ -78,8 +83,22 @@ export function SharedView({ initialId }: SharedViewProps) {
 
   const openView = viewById(views, openId) ?? null;
   const revokeView = viewById(views, revokeId) ?? null;
-  const openDocuments = openView ? shareDocuments(vault, openView.share) : [];
-  const revokeDocuments = revokeView ? shareDocuments(vault, revokeView.share) : [];
+  const openSubjects = openView ? shareSubjects(vault, openView.share) : { documents: [], hrefs: {} };
+  const revokeDocuments = revokeView ? shareSubjects(vault, revokeView.share).documents : [];
+  const shareDocs = picked.ids.map((id) => vault.documents.find((doc) => doc.id === id)).filter((doc): doc is VaultDocument => Boolean(doc));
+
+  function openPicker() {
+    setPicked((current) => ({ ids: [], key: current.key + 1 }));
+    setSharePanel("pick");
+  }
+
+  function startShare(ids: string[]) {
+    setSharePanel(null);
+    window.setTimeout(() => {
+      setPicked((current) => ({ ids, key: current.key + 1 }));
+      setSharePanel("share");
+    }, OVERLAY_EXIT_MS);
+  }
 
   function askRevoke() {
     if (!openView) return;
@@ -116,11 +135,9 @@ export function SharedView({ initialId }: SharedViewProps) {
     <div className="space-y-5 md:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ShareStats views={views} now={now} />
-        <Button asChild className="h-11 md:h-9">
-          <Link href="/documents">
-            <Share2 aria-hidden />
-            Choose documents
-          </Link>
+        <Button className="h-11 md:h-9" onClick={openPicker}>
+          <Share2 aria-hidden />
+          Choose documents
         </Button>
       </div>
 
@@ -198,7 +215,7 @@ export function SharedView({ initialId }: SharedViewProps) {
           q ? (
             <SharedEmptyState variant="no-results" query={query.trim()} onClear={() => setQuery("")} />
           ) : (
-            <SharedEmptyState variant={tab} />
+            tab === "active" ? <SharedEmptyState variant="active" onChoose={openPicker} /> : <SharedEmptyState variant="history" />
           )
         ) : (
           <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-card">
@@ -220,7 +237,8 @@ export function SharedView({ initialId }: SharedViewProps) {
 
       <ShareDetailSheet
         view={openView}
-        documents={openDocuments}
+        documents={openSubjects.documents}
+        hrefs={openSubjects.hrefs}
         now={now}
         open={detailOpen}
         onOpenChange={setDetailOpen}
@@ -233,6 +251,21 @@ export function SharedView({ initialId }: SharedViewProps) {
         onOpenChange={setRevokeOpen}
         onConfirm={confirmRevoke}
       />
+      <DocumentPicker
+        key={`pick-${picked.key}`}
+        documents={vault.documents}
+        open={sharePanel === "pick"}
+        onOpenChange={(isOpen) => !isOpen && setSharePanel(null)}
+        onPick={startShare}
+      />
+      {shareDocs.length > 0 && (
+        <ShareDocumentSheet
+          key={`share-${picked.key}`}
+          documents={shareDocs}
+          open={sharePanel === "share"}
+          onOpenChange={(isOpen) => !isOpen && setSharePanel(null)}
+        />
+      )}
     </div>
   );
 }

@@ -196,4 +196,22 @@ describe("ShareViewer", () => {
     expect(body()).toContain("Access was turned off");
     anchorClick.mockRestore();
   });
+
+  it("lists the documents of a multi-document link without touching the key in the address", async () => {
+    const shareKey = await generateShareKey();
+    const created = await createShareBundle({
+      documents: [makeDocument({ files: [], expiresOn: "2020-01-01" }), makeDocument({ id: "doc-two", title: "PAN card", files: [] })],
+      key: shareKey.key,
+      fetchAttachment: async () => PNG_BYTES,
+    });
+    window.location.hash = `#k=${shareKey.encoded}`;
+    replies.push({ status: "ok", expiresAt: "2099-01-01T00:00:00.000Z", allowDownload: false, bundle: created.bundle as Envelope, files: [] });
+    await render();
+    const nav = document.querySelector('nav[aria-label="Documents in this link"]')!;
+    expect([...nav.querySelectorAll("button")].map((el) => el.textContent)).toEqual(["Aadhaar card", "PAN card"]);
+    click(nav.querySelectorAll("button")[1]);
+    expect(window.location.hash).toBe(`#k=${shareKey.encoded}`);
+    expect(document.querySelector("article header")?.textContent).toContain("Expired");
+  });
 });
+

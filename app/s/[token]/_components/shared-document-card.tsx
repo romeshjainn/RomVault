@@ -3,7 +3,8 @@
 import { FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { documentTypes } from "@/lib/document-types";
-import { expiryTextClass, formatDate, getExpiryStatus } from "@/lib/format";
+import { expiryTextClass, expiryToneClass, formatDate, getExpiryStatus } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
 import type { SharedDetail, SharedDocument, SharedFile } from "@/lib/sharing/bundle";
 import { SharedFiles, type SharedFileState } from "./shared-files";
 import { SharedValue } from "./shared-value";
@@ -33,7 +34,6 @@ function DetailList({ title, items }: { title: string; items: Item[] }) {
             <dt className="shrink-0 text-sm text-muted-foreground">{item.label}</dt>
             <dd className={cn("min-w-0 text-right text-sm break-words", (item.mono || item.date) && "font-mono tabular-nums", due && expiryTextClass[due.tone])}>
               {item.date ? formatDate(item.value) : item.value}
-              {due && ` · ${due.label}`}
             </dd>
           </div>
           );
@@ -46,6 +46,7 @@ function DetailList({ title, items }: { title: string; items: Item[] }) {
 export function SharedDocumentCard({ document: doc, fileStates, allowDownload, downloadingId, onDownload, onRetry }: SharedDocumentCardProps) {
   const config = documentTypes.find((type) => type.id === doc.type);
   const Icon = config?.icon ?? FileText;
+  const expiry = getExpiryStatus(doc.expiresOn);
   const details: SharedDetail[] = [{ label: "Name on document", value: doc.holder }, ...doc.details].filter((item) => item.value);
   const validity: Item[] = [
     ...(doc.issuer ? [{ label: doc.issuerLabel, value: doc.issuer }] : []),
@@ -54,7 +55,7 @@ export function SharedDocumentCard({ document: doc, fileStates, allowDownload, d
   ];
 
   return (
-    <article aria-labelledby={`doc-${doc.id}`} className="rounded-xl border bg-card p-4 shadow-card md:p-5">
+    <article aria-labelledby={`doc-${doc.id}`} className="scroll-mt-16 rounded-xl border bg-card p-4 shadow-card md:p-5">
       <header className="flex items-center gap-3">
         <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", config?.accent ?? "bg-muted text-muted-foreground")}>
           <Icon className="size-5" aria-hidden />
@@ -68,6 +69,7 @@ export function SharedDocumentCard({ document: doc, fileStates, allowDownload, d
             {doc.holder ? ` · ${doc.holder}` : ""}
           </p>
         </div>
+        {expiry && <Badge className={cn("ml-auto shrink-0", expiryToneClass[expiry.tone])}>{expiry.label}</Badge>}
       </header>
 
       <div className="mt-5 space-y-5">

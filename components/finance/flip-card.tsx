@@ -1,5 +1,6 @@
 "use client";
 
+import { FlipHorizontal } from "lucide-react";
 import { SelectableStrip, type SelectableStripProps } from "@/components/common/selectable-strip";
 
 export type FlipReveal<R> = {
@@ -35,7 +36,8 @@ export function FlipCard<T, R>({ reveal, renderFront, renderBack, onSelect, getI
         <span className="relative block">
           {renderFront(item)}
           {getId(item) === selectedId && reveal.revealed?.id !== selectedId && (
-            <span aria-hidden className="pointer-events-none absolute top-2/5 right-4 rounded-full bg-face-foreground/15 px-2 py-0.5 text-xs font-medium text-face-foreground">
+            <span aria-hidden className="pointer-events-none absolute top-2/5 right-4 flex items-center gap-1 rounded-full bg-face-foreground/15 px-2 py-0.5 text-xs font-medium text-face-foreground">
+              <FlipHorizontal className="size-3.5" />
               Show details
             </span>
           )}

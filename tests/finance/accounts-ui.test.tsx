@@ -356,3 +356,39 @@ describe("credit card filters and dues", () => {
     expect(amexCaption.textContent).not.toContain("1,200");
   });
 });
+
+describe("trends and use by card", () => {
+  const panel = () => document.getElementById("strip-panel")!.textContent!;
+  const history = [{ at: "2026-12-01T10:00:00.000Z", from: 100, to: 5000 }];
+
+  it("lists each card's share of its limit, highest first", async () => {
+    await render(
+      <CreditCardsView />,
+      [
+        { collection: "creditCards", data: creditCard("c1", undefined, { nickname: "Low", outstanding: 3000 }) },
+        { collection: "creditCards", data: creditCard("c2", undefined, { nickname: "High", outstanding: 50000 }) },
+      ],
+      false
+    );
+    const rows = [...document.querySelectorAll('section[aria-label="Credit card summary"] li')].map((row) => row.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("High50%");
+    expect(rows[1]).toContain("Low3%");
+  });
+
+  it("shows how the amount owed has moved only when amounts are shown", async () => {
+    const seeds: Seed[] = [{ collection: "creditCards", data: creditCard("c1", undefined, { outstanding: 5000, balanceHistory: history }) }];
+    await render(<CreditCardsView />, seeds, false);
+    expect(panel()).toContain("Amount owed: +₹4,900.00");
+    await act(async () => root.unmount());
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await render(<CreditCardsView />, seeds, true);
+    expect(panel()).not.toContain("Amount owed:");
+  });
+
+  it("says when each balance was updated in list view", async () => {
+    await render(<BankAccountsView />, [{ collection: "bankAccounts", data: account("a1", { balance: 100, balanceUpdatedOn: "2026-01-01T10:00:00.000Z" }) }], false);
+    await click(button("List"));
+    expect(tab().textContent).toContain("Updated ");
+  });
+});

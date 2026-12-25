@@ -1,4 +1,4 @@
-import type { BankAccount, CardStatement, CreditCard, Transaction } from "@/lib/types";
+import type { BankAccount, CardStatement, CreditCard, Transaction, Reminder } from "@/lib/types";
 import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
 import { dueDateAfter, lastStatementDate, nextStatementDate } from "@/lib/credit-cards";
 
@@ -338,4 +338,15 @@ export function withBillingDays(card: CreditCard, next: CreditCard): CreditCard 
 export function suggestedStatement(card: CreditCard, today = todayIso()) {
   const statementDate = card.statementDay ? lastStatementDate(card.statementDay, today) : today;
   return { statementDate, dueDate: card.dueDay ? dueDateAfter(statementDate, card.dueDay) : "" };
+}
+
+export function billsTotal(amounts: (number | undefined)[]) {
+  return { count: amounts.length, total: amounts.reduce<number>((sum, amount) => sum + Math.round((amount ?? 0) * 100), 0) / 100 };
+}
+
+export function duesBefore(reminders: readonly Reminder[], bills: readonly CardBill[], end: string) {
+  return billsTotal([
+    ...reminders.flatMap(({ completedAt, bill, date }) => (!completedAt && bill?.amount && date <= end ? [bill.amount] : [])),
+    ...bills.flatMap(({ amount, dueDate }) => (amount && dueDate && dueDate <= end ? [amount] : [])),
+  ]);
 }

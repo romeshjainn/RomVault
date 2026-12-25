@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { AlertCircle, Download, Expand, FileText, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatFileSize } from "@/lib/format";
 import type { SharedFile } from "@/lib/sharing/bundle";
 import { FileViewerDialog } from "@/components/files/file-viewer-dialog";
 import { PdfPages } from "@/components/files/pdf-pages";
@@ -21,14 +22,9 @@ type SharedFilesProps = {
   onRetry: () => void;
 };
 
-function formatBytes(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function fileMeta(file: SharedFile) {
   const kind = file.kind === "pdf" ? `PDF${file.pages ? ` · ${file.pages} ${file.pages === 1 ? "page" : "pages"}` : ""}` : "Image";
-  return `${kind} · ${formatBytes(file.size)}`;
+  return `${kind} · ${formatFileSize(Math.max(1, Math.round(file.size / 1024)))}`;
 }
 
 function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFileState; onRetry: () => void }) {

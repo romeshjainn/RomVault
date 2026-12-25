@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { CreditCard } from "@/lib/types";
-import { cardEntry } from "@/lib/money";
+import { cardEntry, getBalanceTrend, trendChange } from "@/lib/money";
 import { CREDIT_LIMIT_MAX, amount, availableOf, utilizationOf } from "@/lib/credit-cards";
+import { useToday } from "@/lib/use-today";
+import { Sparkline } from "@/components/finance/sparkline";
 import { UtilizationMeter } from "@/components/credit-cards/utilization-meter";
 import { Amount } from "@/components/money/amount";
 import { BalanceInput } from "@/components/money/balance-input";
@@ -18,6 +20,9 @@ export function CardUsage({ card, show }: CardUsageProps) {
   const entry = cardEntry(card);
   const hasLimit = card.creditLimit > 0;
   const used = utilizationOf(card);
+  const today = useToday();
+  const trend = getBalanceTrend([entry], today);
+  const change = show ? trendChange(trend, 30) : undefined;
 
   return (
     <section aria-label={`${card.nickname} usage`} className="space-y-2">
@@ -69,6 +74,15 @@ export function CardUsage({ card, show }: CardUsageProps) {
             <span className="font-mono tabular-nums">{Math.round(used)}%</span> utilised
           </span>
         </p>
+      )}
+
+      {change && (
+        <div className="pt-2">
+          <Sparkline points={trend.map(({ value }, x) => ({ x, y: value }))} className="h-10 w-full text-cat-card" />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Amount owed: {change.text && <span className="font-mono text-foreground tabular-nums">{change.text}</span>} {change.period}
+          </p>
+        </div>
       )}
     </section>
   );
