@@ -17,13 +17,11 @@ export default function NotesLoading() {
         </div>
         <Skeleton className="h-13 w-full rounded-xl md:h-12" />
         <div className="space-y-2">
-          <Skeleton className="h-11 w-full md:h-9" />
-          <Skeleton className="h-12 w-80 max-w-full rounded-lg md:h-9 md:w-96" />
           <div className="flex gap-2">
+            <Skeleton className="h-11 flex-1 md:h-9" />
             <Skeleton className="h-11 w-28 md:h-9" />
-            <Skeleton className="h-11 w-32 md:h-9" />
-            <Skeleton className="h-11 w-20 md:h-9" />
           </div>
+          <Skeleton className="h-12 w-80 max-w-full rounded-lg md:h-9 md:w-96" />
         </div>
       </div>
       <div className="space-y-2.5">

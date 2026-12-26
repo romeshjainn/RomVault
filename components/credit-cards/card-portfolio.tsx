@@ -10,8 +10,9 @@ import { Amount } from "@/components/money/amount";
 type CardPortfolioProps = { cards: CreditCard[]; today: string; show: boolean };
 
 export function CardPortfolio({ cards, today, show }: CardPortfolioProps) {
-  const { dueThisCycle, nextDue, limit, percent, uncounted } = cardPortfolio(cards, today);
+  const { dueThisCycle, overdue, open, nextDue, limit, percent, uncounted } = cardPortfolio(cards, today);
   const tone = utilizationTone(percent);
+  const nextDueText = nextDue ? `Next due ${formatShortDate(nextDue)}` : open > overdue ? `${plural(open - overdue, "bill")} to check` : undefined;
 
   return (
     <section aria-label="Credit card summary" className="rounded-xl border bg-card px-4 py-3.5 shadow-card md:px-5">
@@ -21,7 +22,8 @@ export function CardPortfolio({ cards, today, show }: CardPortfolioProps) {
           <dd className="mt-0.5 text-base font-semibold wrap-anywhere">
             <Amount value={dueThisCycle} show={show} />
           </dd>
-          <dd className="text-xs text-muted-foreground">{nextDue ? `Next due ${formatShortDate(nextDue)}` : "Nothing due"}</dd>
+          {overdue > 0 && <dd className="text-xs font-medium text-destructive">{plural(overdue, "bill")} overdue</dd>}
+          {(nextDueText || overdue === 0) && <dd className="text-xs text-muted-foreground">{nextDueText ?? "Nothing due"}</dd>}
         </div>
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Total limit</dt>

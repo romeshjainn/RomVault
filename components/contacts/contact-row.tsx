@@ -16,6 +16,7 @@ export function ContactRow({ contact, usedBy, onOpen, menu }: ContactRowProps) {
   const { copied, copy } = useCopy();
   const usage = usedBy > 0 ? `Used in ${plural(usedBy, "item")}` : "Not used yet";
   const noun = contactKinds[contact.kind].noun;
+  const [address, ...domain] = contact.value.split("@");
 
   return (
     <li className="flex items-center gap-1 pr-2 transition-colors duration-150 hover:bg-muted/50 md:pr-3">
@@ -28,7 +29,7 @@ export function ContactRow({ contact, usedBy, onOpen, menu }: ContactRowProps) {
         <ContactChip kind={contact.kind} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={cn("truncate text-sm font-medium", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
+            <span className={cn("line-clamp-2 text-sm font-medium wrap-anywhere md:line-clamp-1", contact.kind === "phone" && "font-mono tabular-nums")}>{address}{domain.length > 0 && <><wbr />@{domain.join("@")}</>}</span>
             {contact.primary && <PrimaryMarker />}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">

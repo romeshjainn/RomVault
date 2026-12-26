@@ -8,6 +8,12 @@ const OTHER_TITLES: Partial<Record<ConflictNotice["collection"], string>> = {
   preferences: "App settings",
 };
 
+const BALANCE_COLLECTIONS: readonly ConflictNotice["collection"][] = ["bankAccounts", "creditCards", "holdings"];
+
+export function balanceMayBeReplaced({ collection, winner }: ConflictNotice) {
+  return winner === "server" && BALANCE_COLLECTIONS.includes(collection);
+}
+
 export function describeConflict(state: VaultState, notice: ConflictNotice): { title: string; href?: string } {
   const ref = { collection: notice.collection, id: notice.id };
   if (isItemRef(ref)) {

@@ -28,7 +28,7 @@ export function RenewalsStrip({ renewals, onEdit, className, ...props }: Renewal
       <h3 id="renewals-heading" className="text-base font-semibold">
         Renewals
       </h3>
-      <ul className="grid grid-cols-4 gap-1.5 sm:gap-2">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {renewals.map((renewal) => {
           const Icon = renewal.icon;
           const due = needsAttention(renewal);

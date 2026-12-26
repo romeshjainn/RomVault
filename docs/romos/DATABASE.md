@@ -48,7 +48,7 @@ Conflicts are settled per item, and the newer edit wins. Example: the web app, o
 
 Vault doesn't add the salary back, because it can't tell whether it is already included. The balance a bank states at 11:00 normally contains the 10:00 salary, so adding it again would count it twice. Solving this properly means calculating balances from records, which is a redesign.
 
-Suggested warning, not built: `recentConflicts` already has the item id, collection and winner. For a `bankAccounts`, `creditCards` or `holdings` item with winner `server`, say "The balance of HDFC Bank was replaced by a newer one from another device. Check that it includes your recent entries." To correct it, set the right balance by hand.
+When a `bankAccounts`, `creditCards` or `holdings` item is settled with winner `server`, the sync message and the "Needs review" list say to check that the balance includes your recent entries (`balanceMayBeReplaced`). To correct it, set the right balance by hand.
 
 ## Add a collection
 

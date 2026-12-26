@@ -63,7 +63,26 @@ export function NotesToolbar({
 
   return (
     <div className="space-y-2">
-      <SearchField shortcut value={query} onValueChange={onQueryChange} placeholder="Search notes" aria-label="Search notes" />
+      <div className="flex gap-2">
+        <SearchField shortcut value={query} onValueChange={onQueryChange} placeholder="Search notes" aria-label="Search notes" containerClassName="min-w-0 flex-1" />
+        <Button
+          variant="outline"
+          aria-expanded={panelOpen}
+          aria-controls={FILTER_PANEL_ID}
+          onClick={() => setPanelOpen((open) => !open)}
+          className="h-11 gap-1.5 bg-card px-3 md:h-9"
+        >
+          <SlidersHorizontal aria-hidden />
+          Filter
+          {activeCount > 0 && (
+            <Count variant="pill" tone="primary">
+              {activeCount}
+              <span className="sr-only"> on</span>
+            </Count>
+          )}
+          <ChevronDown className={cn("transition-transform duration-150 motion-reduce:transition-none", panelOpen && "rotate-180")} aria-hidden />
+        </Button>
+      </div>
 
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
         <div role="radiogroup" aria-label="Show" className="flex w-max gap-1 rounded-lg bg-muted p-1">
@@ -89,25 +108,7 @@ export function NotesToolbar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          aria-expanded={panelOpen}
-          aria-controls={FILTER_PANEL_ID}
-          onClick={() => setPanelOpen((open) => !open)}
-          className="h-11 gap-1.5 bg-card px-3 md:h-9"
-        >
-          <SlidersHorizontal aria-hidden />
-          Filter
-          {activeCount > 0 && (
-            <Count variant="pill" tone="primary">
-              {activeCount}
-              <span className="sr-only"> on</span>
-            </Count>
-          )}
-          <ChevronDown className={cn("transition-transform duration-150 motion-reduce:transition-none", panelOpen && "rotate-180")} aria-hidden />
-        </Button>
-
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {activeCategory && (
           <Button
             variant="secondary"

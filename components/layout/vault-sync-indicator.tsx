@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { plural } from "@/lib/format";
 import { useVaultSync, type ConflictNotice } from "@/lib/vault-store";
+import { balanceMayBeReplaced } from "@/components/layout/sync-review";
 import { SyncReviewList } from "@/components/layout/sync-review-list";
 import { SyncStatus } from "@/components/layout/sync-status";
 import { useSignInAgain } from "@/components/offline/session-ended";
@@ -22,7 +23,9 @@ export function conflictNoticeText(notices: readonly ConflictNotice[]): { title:
           ? "The newer edit, made on another device, was kept and replaced the change made here."
           : "The newer edits, made on another device, were kept and replaced the changes made here."
         : "Vault kept the most recent edit of each item.";
-  return { title, description };
+  const balances = notices.filter(balanceMayBeReplaced).length;
+  if (balances === 0) return { title, description };
+  return { title, description: `${description} Check that the ${balances === 1 ? "balance includes" : "balances include"} your recent entries.` };
 }
 
 export function VaultSyncIndicator() {

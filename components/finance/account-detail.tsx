@@ -85,7 +85,7 @@ export function AccountDetailHeader({ leading, title, badge, subtitle, editLabel
       {leading}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h2 className="truncate text-base font-semibold tracking-tight">{title}</h2>
+          <h2 className="line-clamp-2 text-base wrap-anywhere md:line-clamp-1 font-semibold tracking-tight">{title}</h2>
           {badge}
         </div>
         {subtitle && <p className="truncate text-sm text-muted-foreground">{subtitle}</p>}

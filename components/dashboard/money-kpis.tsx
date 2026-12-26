@@ -16,7 +16,7 @@ type MoneyKpisProps = {
 };
 
 const tileClass =
-  "flex min-h-11 flex-col justify-between gap-1 rounded-xl border bg-card px-3 py-2 shadow-card outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
+  "flex min-h-11 flex-col gap-1 rounded-xl border bg-card px-3 py-2 shadow-card outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
 const valueClass = "text-lg leading-none font-semibold tracking-tight wrap-anywhere";
 const noteClass = "text-xs leading-snug text-muted-foreground";
 

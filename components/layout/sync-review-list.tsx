@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { plural } from "@/lib/format";
 import { useVault, type ConflictNotice } from "@/lib/vault-store";
-import { describeConflict } from "@/components/layout/sync-review";
+import { balanceMayBeReplaced, describeConflict } from "@/components/layout/sync-review";
 import { Button } from "@/components/ui/button";
 import { PopoverClose } from "@/components/ui/popover";
 
@@ -37,6 +37,7 @@ export function SyncReviewList({ conflicts, unreadable, onDismissConflict, onDis
               <p className="font-medium wrap-anywhere">{title}</p>
               <p className="text-xs text-muted-foreground">
                 Edited on two devices. The newer edit, made on {notice.winner === "local" ? "this" : "another"} device, was kept.
+                {balanceMayBeReplaced(notice) && " Check that the balance includes your recent entries."}
               </p>
               <div className="-ml-2 flex gap-1">
                 {href && (

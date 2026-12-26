@@ -121,6 +121,13 @@ describe("conflict notices", () => {
     ).toEqual({ title: "2 items were edited on two devices", description: "Vault kept the most recent edit of each item." });
   });
 
+  it("asks to check a balance only when another device replaced it", () => {
+    const text = (collection: "bankAccounts" | "notes", winner: "local" | "server") => conflictNoticeText([{ id: "a", collection, winner, preserved: true }]).description;
+    expect(text("bankAccounts", "server")).toContain("Check that the balance includes your recent entries.");
+    expect(text("bankAccounts", "local")).not.toContain("Check that");
+    expect(text("notes", "server")).not.toContain("Check that");
+  });
+
   it("toasts once per new batch of conflicts", () => {
     act(() => root.render(<VaultSyncIndicator />));
     expect(mocks.toast).not.toHaveBeenCalled();

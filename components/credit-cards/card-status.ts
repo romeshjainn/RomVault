@@ -31,14 +31,17 @@ export function statusCounts(cards: CreditCard[], today: string): Record<CardSta
   ) as Record<CardStatusFilter, number>;
 }
 
-export type CardPortfolio = { dueThisCycle: number; nextDue?: string; limit: number; percent: number; uncounted: number };
+export type CardPortfolio = { dueThisCycle: number; overdue: number; open: number; nextDue?: string; limit: number; percent: number; uncounted: number };
 
 export function cardPortfolio(cards: CreditCard[], today: string): CardPortfolio {
   const dues = cards.map((card) => cardDues(card, today));
-  const nextDue = getOpenBills(cards, today).find((bill) => bill.dueDate && (bill.daysLeft ?? 0) >= 0)?.dueDate;
+  const bills = getOpenBills(cards, today);
+  const nextDue = bills.find((bill) => bill.dueDate && (bill.daysLeft ?? 0) >= 0)?.dueDate;
   const { limit, percent, uncounted } = creditUsage(cards);
   return {
     dueThisCycle: sumMoney(dues.filter((item) => item.kind === "due").map((item) => item.amount)),
+    overdue: bills.filter((bill) => bill.tone === "overdue").length,
+    open: bills.length,
     nextDue,
     limit,
     percent,

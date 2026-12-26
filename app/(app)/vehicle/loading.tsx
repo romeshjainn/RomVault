@@ -42,7 +42,7 @@ export default function VehicleLoading() {
         </div>
         <div className="space-y-2.5">
           <Skeleton className="h-5 w-24" />
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[0, 1, 2, 3].map((tile) => (
               <Skeleton key={tile} className="h-14 rounded-xl" />
             ))}
