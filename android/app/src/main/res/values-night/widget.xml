@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_surface">#16181B</color>
-    <color name="widget_border">#2A2D31</color>
-    <color name="widget_text">#EDEFF1</color>
-    <color name="widget_muted">#989DA6</color>
-    <color name="widget_bank_soft">#12312D</color>
-    <color name="widget_card_soft">#281F42</color>
-    <color name="widget_card_track">#46376F</color>
-    <color name="widget_soon">#F2C063</color>
-    <color name="widget_soon_surface">#35290F</color>
-    <color name="widget_overdue">#FF9A92</color>
-    <color name="widget_overdue_surface">#3B1C1A</color>
+    <color name="widget_surface">#26356B</color>
+    <color name="widget_border">#3D4E8C</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_muted">#CBD4F2</color>
+    <color name="widget_bank_soft">#17605C</color>
+    <color name="widget_card_soft">#4F3C9C</color>
+    <color name="widget_card_track">#D5CCF7</color>
+    <color name="widget_soon">#7A4900</color>
+    <color name="widget_soon_surface">#FFE3B0</color>
+    <color name="widget_overdue">#A31B14</color>
+    <color name="widget_overdue_surface">#FFDAD6</color>
 </resources>
