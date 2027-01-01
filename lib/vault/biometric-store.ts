@@ -59,11 +59,11 @@ function toBiometricError(error: unknown): BiometricError {
   return new BiometricError(CODES.find((known) => known === code) ?? "failed");
 }
 
-let plugin: Promise<BiometricPlugin> | null = null;
+let plugin: Promise<{ native: BiometricPlugin }> | null = null;
 
-function loadPlugin(): Promise<BiometricPlugin> {
+function loadPlugin(): Promise<{ native: BiometricPlugin }> {
   if (!plugin) {
-    plugin = import("@capacitor/core").then(({ registerPlugin }) => registerPlugin<BiometricPlugin>("BiometricVault"));
+    plugin = import("@capacitor/core").then(({ registerPlugin }) => ({ native: registerPlugin<BiometricPlugin>("BiometricVault") }));
     plugin.catch(() => {
       plugin = null;
     });
@@ -73,7 +73,8 @@ function loadPlugin(): Promise<BiometricPlugin> {
 
 async function call<T>(run: (native: BiometricPlugin) => Promise<T>): Promise<T> {
   try {
-    return await run(await loadPlugin());
+    const { native } = await loadPlugin();
+    return await run(native);
   } catch (error) {
     throw toBiometricError(error);
   }
