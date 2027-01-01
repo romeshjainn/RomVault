@@ -280,6 +280,12 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     const kdf = kdfParams();
     const masterKey = await deriveMasterKey(password, kdf);
     const wrappedKey = await wrapKey(vaultKey, masterKey, masterAad);
+    const checkKey = await deriveMasterKey(password, kdf);
+    try {
+      await unwrapKey(wrappedKey, checkKey, masterAad);
+    } catch {
+      throw new VaultSessionError("server");
+    }
     return { kdf, wrappedKey };
   }
 

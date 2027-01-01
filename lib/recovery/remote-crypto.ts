@@ -87,6 +87,6 @@ export async function vaultProof(vaultKey: CryptoKey): Promise<string> {
 export async function rewrapUnderPassword(vaultKey: CryptoKey, password: string, kdf: KdfParams, userId: string): Promise<Envelope> {
   const masterKey = await deriveMasterKey(password, kdf);
   const wrapped = await wrapKey(vaultKey, masterKey, keyringAad(userId, "master"));
-  await unwrapKey(wrapped, masterKey, keyringAad(userId, "master"));
+  await unwrapKey(wrapped, await deriveMasterKey(password, kdf), keyringAad(userId, "master"));
   return wrapped;
 }
