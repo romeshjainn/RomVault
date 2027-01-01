@@ -339,15 +339,15 @@ describe("credit card filters and dues", () => {
     expect(document.querySelector("#strip-panel h2")?.textContent).toBe("Amex Gold");
   });
 
-  it("shows the due amount and last payment due date against each card", async () => {
+  it("shows the due amount and due date against each card", async () => {
     await render(<CreditCardsView />, seeds, false);
     const captions = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.textContent ?? "");
     const amexCaption = captions.find((value) => value.includes("Amex Gold"))!;
     expect(amexCaption).toContain("₹1,200.00 due");
-    expect(amexCaption).toContain("Last payment due 25-01-2030");
+    expect(amexCaption).toContain("Due 25 Jan, in");
     expect(captions.find((value) => value.includes("Visa One"))).toContain("No dues");
     await click(chip("Has dues"));
-    expect(document.getElementById("strip-panel")!.textContent).toContain("Last payment due date");
+    expect(document.getElementById("strip-panel")!.textContent).toContain("Bill generated 5 Jan");
   });
 
   it("hides amounts in the strip when amounts are hidden", async () => {
@@ -359,7 +359,7 @@ describe("credit card filters and dues", () => {
 
 describe("trends and use by card", () => {
   const panel = () => document.getElementById("strip-panel")!.textContent!;
-  const history = [{ at: "2026-12-01T10:00:00.000Z", from: 100, to: 5000 }];
+  const history = [{ at: new Date(Date.now() - 10 * 86_400_000).toISOString(), from: 100, to: 5000 }];
 
   it("lists each card's share of its limit, highest first", async () => {
     await render(

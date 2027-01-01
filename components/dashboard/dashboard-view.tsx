@@ -6,7 +6,7 @@ import { Plus, Vault } from "lucide-react";
 import { useVault } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { getCounts, getExpiringItems, totalItems } from "@/lib/selectors";
-import { getOpenBills } from "@/lib/card-bills";
+import { getExpectedBills, getOpenBills } from "@/lib/card-bills";
 import { getFinancialSummary, getMoneySummary, getMoneyTrend } from "@/lib/money";
 import { getDebts } from "@/lib/finance/selectors";
 import { getPasswordHealth } from "@/lib/password-health";
@@ -98,6 +98,7 @@ export function DashboardView() {
 
   const expiring = getExpiringItems(state).filter((item) => item.status.days >= -EXPIRED_HIDE_DAYS);
   const cardBills = getOpenBills(state.creditCards, today);
+  const expectedBills = getExpectedBills(state.creditCards, today);
   const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS).filter((reminder) => !reminder.salary);
   const urgentBills = cardBills.filter(isAttentionBill).length;
   const todayIso = localDateIso(now);
@@ -116,7 +117,7 @@ export function DashboardView() {
     totalItems: totalItems(state),
     now,
   });
-  const showCarousel = cardBills.length > 0;
+  const showCarousel = cardBills.length + expectedBills.length > 0;
   const hasMoney = state.bankAccounts.length + state.holdings.length + state.creditCards.length + (state.preferences.moneyOwed?.length ?? 0) + (state.debts?.length ?? 0) > 0;
   const firstName = state.profile.name.trim().split(/\s+/)[0];
 
@@ -139,11 +140,11 @@ export function DashboardView() {
         <SetupChecklist counts={counts} className="max-lg:order-1" />
         <SalaryCard show={show} className="max-lg:order-2" />
         <div className="space-y-3 max-lg:order-3">
-          <AttentionList items={attention} show={show} billsDue={urgentBills > 0} />
+          <AttentionList items={attention} show={show} billsDue={urgentBills + expectedBills.length > 0} />
         </div>
         {showCarousel && (
           <div className="space-y-3 max-lg:order-3">
-            <BillAlerts bills={cardBills} show={show} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
+            <BillAlerts bills={cardBills} expected={expectedBills} show={show} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
             <ReminderPrompt />
           </div>
         )}

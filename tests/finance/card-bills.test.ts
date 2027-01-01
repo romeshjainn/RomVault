@@ -5,6 +5,8 @@ import {
   daysLeftLabel,
   getBills,
   getCardBills,
+  getExpectedBills,
+  getOpenBills,
   markStatementPaid,
   outstandingAfterBill,
   outstandingAfterPayment,
@@ -40,34 +42,41 @@ describe("days left", () => {
 
 describe("bill status", () => {
   it("uses the statement amount, never the outstanding", () => {
-    expect(first(card({ statements: [bill] }))).toMatchObject({ amount: 1200, dueDate: "2026-12-25", tone: "upcoming", label: "Due in 15 days", detail: "Bill generated 05-12-2026" });
+    expect(first(card({ statements: [bill] }))).toMatchObject({ amount: 1200, dueDate: "2026-12-25", tone: "upcoming", label: "Due 25 Dec, in 15 days", detail: "Bill generated 5 Dec" });
     expect(first(card()).amount).toBeUndefined();
   });
 
   it("moves from upcoming to due soon, due today and overdue", () => {
     const owned = card({ statements: [bill] });
-    expect(first(owned, "2026-12-20")).toMatchObject({ tone: "soon", label: "Due in 5 days" });
-    expect(first(owned, "2026-12-24")).toMatchObject({ tone: "urgent", label: "Due tomorrow" });
-    expect(first(owned, "2026-12-25")).toMatchObject({ tone: "urgent", label: "Due today" });
-    expect(first(owned, "2026-12-26")).toMatchObject({ tone: "overdue", label: "Overdue by 1 day" });
+    expect(first(owned, "2026-12-20")).toMatchObject({ tone: "soon", label: "Due 25 Dec, in 5 days" });
+    expect(first(owned, "2026-12-24")).toMatchObject({ tone: "urgent", label: "Due 25 Dec, tomorrow" });
+    expect(first(owned, "2026-12-25")).toMatchObject({ tone: "urgent", label: "Due 25 Dec, today" });
+    expect(first(owned, "2026-12-26")).toMatchObject({ tone: "overdue", label: "Overdue by 1 day, was due 25 Dec" });
   });
 
   it("treats autopay calmly until the date passes", () => {
     const owned = card({ statements: [bill], autopay: true });
-    expect(first(owned)).toMatchObject({ tone: "autopay", label: "Autopay in 15 days" });
-    expect(first(owned, "2026-12-27")).toMatchObject({ tone: "soon", label: "Autopay ran on 25-12-2026. Did it go through?" });
+    expect(first(owned)).toMatchObject({ tone: "autopay", label: "Autopay 25 Dec, in 15 days" });
+    expect(first(owned, "2026-12-27")).toMatchObject({ tone: "soon", label: "Autopay ran on 25 Dec. Did it go through?" });
     expect(first(owned, "2026-12-28").tone).toBe("soon");
     expect(first(owned, "2026-12-29").tone).toBe("urgent");
   });
 
-  it("shows a generated bill with its due date when the amount isn't known yet", () => {
-    expect(first(card())).toMatchObject({ tone: "generated", statementDate: "2026-12-05", dueDate: "2026-12-25" });
-    expect(first(card(), "2026-12-21").tone).toBe("soon");
-    expect(first(card({ dueDay: undefined }))).toMatchObject({ tone: "generated", label: "Due date not added", dueDate: undefined });
+  it("never calls a bill due or overdue before it is added", () => {
+    for (const day of [TODAY, "2026-12-21", "2026-12-30"]) {
+      const expected = first(card(), day);
+      expect(expected).toMatchObject({ tone: "expected", statementDate: "2026-12-05", label: "Bill expected 5 Dec", detail: "Add it when it arrives" });
+      expect(expected.dueDate).toBeUndefined();
+      expect(expected.daysLeft).toBeUndefined();
+      expect(getOpenBills([card()], day)).toEqual([]);
+      expect(getExpectedBills([card()], day)).toHaveLength(1);
+      expect(summarizeBills([expected])).toEqual({ due: 0, overdue: 0, dueSoon: 0, missingAmount: 0, attention: 0 });
+    }
+    expect(first(card({ dueDay: undefined })).tone).toBe("expected");
   });
 
   it("shows paid, nothing to pay and missing dates", () => {
-    expect(first(card({ statements: [{ ...bill, paidOn: "2026-12-09" }] }))).toMatchObject({ tone: "paid", label: "Paid 09-12-2026", detail: "Next bill 05-01-2027" });
+    expect(first(card({ statements: [{ ...bill, paidOn: "2026-12-09" }] }))).toMatchObject({ tone: "paid", label: "Paid 9 Dec", detail: "Next bill 5 Jan" });
     expect(first(card({ statements: [{ ...bill, amount: 0 }] }))).toMatchObject({ tone: "paid", label: "Nothing to pay" });
     expect(first(card({ outstanding: 0 }))).toMatchObject({ tone: "paid", label: "Nothing to pay" });
     expect(first(card({ statementDay: undefined, dueDay: undefined }))).toMatchObject({ tone: "idle", label: "Bill dates not added" });
@@ -77,13 +86,13 @@ describe("bill status", () => {
     const bills = getCardBills(card({ statements: [bill] }), "2027-01-06");
     expect(bills).toMatchObject([
       { tone: "overdue", amount: 1200, dueDate: "2026-12-25" },
-      { tone: "generated", statementDate: "2027-01-05", dueDate: "2027-01-25" },
+      { tone: "expected", statementDate: "2027-01-05" },
     ]);
   });
 
   it("asks for the new bill even when the last one was paid and the balance is stale", () => {
     const owned = card({ outstanding: 0, balanceUpdatedOn: "2026-12-20", statements: [{ ...bill, paidOn: "2026-12-20" }] });
-    expect(first(owned, "2027-01-06")).toMatchObject({ tone: "generated", statementDate: "2027-01-05" });
+    expect(first(owned, "2027-01-06")).toMatchObject({ tone: "expected", statementDate: "2027-01-05" });
     expect(first({ ...owned, balanceUpdatedOn: "2027-01-06" }, "2027-01-06").tone).toBe("paid");
   });
 

@@ -1,7 +1,7 @@
 import type { BankAccount, CreditCard } from "@/lib/types";
 import { cardDues } from "@/components/credit-cards/card-dues";
 import { bankNameOf } from "@/lib/banks";
-import { getCardBills, isOpenBill } from "@/lib/card-bills";
+import { owedOf } from "@/lib/credit-cards";
 import { formatInr, lastFour, localDateIso } from "@/lib/format";
 
 export type WidgetItem = {
@@ -13,7 +13,7 @@ export type WidgetItem = {
   amount?: string;
 };
 
-export type WidgetCardItem = WidgetItem & { state: "due" | "owed" | "clear"; dueOn?: string };
+export type WidgetCardItem = WidgetItem & { state: "due" | "owed" | "clear"; dueOn?: string; autopay?: boolean; used?: string; limit?: string };
 
 export type WidgetSnapshot = { accounts: WidgetItem[]; cards: WidgetCardItem[] };
 
@@ -25,6 +25,8 @@ export type WidgetSource = {
 };
 
 export type WidgetAccess = { showAmounts: boolean; selected: readonly string[] };
+
+export const ALL_ITEMS = "*";
 
 const LONG_NUMBER = /\d(?:[\s-]?\d){4,}/g;
 
@@ -51,20 +53,28 @@ function accountItem(account: BankAccount, withAmount: boolean): WidgetItem {
   return { ...item, amount: account.balance === undefined ? "No balance yet" : formatInr(account.balance) };
 }
 
-function cardItem(card: CreditCard, today: string, withAmount: boolean): WidgetCardItem {
+function cardItem(card: CreditCard, today: string, withAmount: boolean, withUsage: boolean): WidgetCardItem {
   const dues = cardDues(card, today);
-  const billDue = getCardBills(card, today).find(isOpenBill)?.dueDate;
-  const state = dues.kind === "clear" ? "clear" : billDue ? "due" : "owed";
-  const dueOn = (state === "due" ? billDue : undefined) ?? dues.lastDue;
-  const item: WidgetCardItem = { ...base(card, card.number), state, ...(dueOn && { dueOn }) };
-  return withAmount && state !== "clear" ? { ...item, amount: formatInr(dues.amount) } : item;
+  const state = dues.kind;
+  const pastDue = dues.lastDue && dues.lastDue < today ? dues.lastDue : undefined;
+  const dueOn = state === "due" ? dues.dueDate : pastDue;
+  return {
+    ...base(card, card.number),
+    state,
+    ...(dueOn && { dueOn }),
+    ...(card.autopay && { autopay: true }),
+    ...(withAmount && state !== "clear" && { amount: formatInr(dues.amount) }),
+    ...(withUsage && { used: formatInr(owedOf(card)) }),
+    ...(withUsage && card.creditLimit > 0 && { limit: formatInr(card.creditLimit) }),
+  };
 }
 
 export function buildWidgetSnapshot(source: WidgetSource, access: WidgetAccess): WidgetSnapshot {
   const allowed = access.showAmounts && !source.maskByDefault;
-  const withAmount = (id: string) => allowed && access.selected.includes(id);
+  const all = allowed && access.selected.includes(ALL_ITEMS);
+  const withAmount = (id: string) => all || (allowed && access.selected.includes(id));
   return {
     accounts: source.bankAccounts.map((account) => accountItem(account, withAmount(account.id))),
-    cards: source.creditCards.map((card) => cardItem(card, source.today, withAmount(card.id))),
+    cards: source.creditCards.map((card) => cardItem(card, source.today, withAmount(card.id), all)),
   };
 }

@@ -1,7 +1,7 @@
 import type { Debt } from "@/lib/types";
 import type { MoneySummary } from "@/lib/money";
 import { billUrgency, type CardBill } from "@/lib/card-bills";
-import { daysUntil, formatShortDate, plural } from "@/lib/format";
+import { daysUntil, formatDayMonth, formatShortDate, plural } from "@/lib/format";
 import { ATTENTION_WINDOW_DAYS, type AttentionTone } from "@/components/dashboard/attention-items";
 
 export type KpiNote = { text: string; tone: AttentionTone };
@@ -18,7 +18,7 @@ export function cardsNote(bills: CardBill[]): KpiNote {
     .filter((bill): bill is CardBill & { dueDate: string; daysLeft: number } => Boolean(bill.dueDate) && bill.daysLeft !== undefined)
     .sort((a, b) => a.daysLeft - b.daysLeft);
   if (!next) return { text: "No bill due", tone: "neutral" };
-  return { text: `Next due ${formatShortDate(next.dueDate)}`, tone: toneFor(next.daysLeft, billUrgency(next) === "overdue") };
+  return { text: `Next due ${formatDayMonth(next.dueDate)}`, tone: toneFor(next.daysLeft, billUrgency(next) === "overdue") };
 }
 
 export function debtsNote(debts: Debt[], today: string): KpiNote | undefined {

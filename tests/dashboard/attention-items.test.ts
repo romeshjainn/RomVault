@@ -75,9 +75,9 @@ describe("getAttentionItems", () => {
 describe("KPI notes", () => {
   it("describes the next card bill and colours only urgent ones", () => {
     expect(cardsNote([])).toEqual({ text: "No bill due", tone: "neutral" });
-    expect(cardsNote([bill("a", 20), bill("b", 12)])).toEqual({ text: "Next due 12-12-2026", tone: "neutral" });
+    expect(cardsNote([bill("a", 20), bill("b", 12)])).toEqual({ text: "Next due 12 Dec", tone: "neutral" });
     expect(cardsNote([bill("a", 20), bill("b", 5)]).tone).toBe("warning");
-    expect(cardsNote([bill("c", -2, { dueDate: "2026-11-27" })])).toEqual({ text: "Next due 27-11-2026", tone: "destructive" });
+    expect(cardsNote([bill("c", -2, { dueDate: "2026-11-27" })])).toEqual({ text: "Next due 27 Nov", tone: "destructive" });
   });
 
   it("counts people owed and the next due date", () => {

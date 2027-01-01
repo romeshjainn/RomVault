@@ -18,7 +18,7 @@ const diff = (value: ReminderPlan, pending: { id: number; extra?: unknown }[] = 
 describe("planning", () => {
   it("reminds 5, 3 and 1 days before and on the due date at 9 am local time", () => {
     expect(forBill(plan([card()])).map((entry) => new Date(entry.at))).toEqual([20, 22, 24, 25].map((day) => new Date(2026, 11, day, 9)));
-    expect(forBill(plan([card()]))[2]).toMatchObject({ title: "Rewards bill due tomorrow", body: "₹1,200.00 to pay by 25-12-2026.", path: "/credit-cards?id=c1" });
+    expect(forBill(plan([card()]))[2]).toMatchObject({ title: "Rewards bill due tomorrow", body: "₹1,200.00 to pay by 25 Dec.", path: "/credit-cards?id=c1" });
   });
 
   it("skips times that have passed", () => {
@@ -31,7 +31,10 @@ describe("planning", () => {
     expect(forBill(value)).toHaveLength(0);
     expect(value.activeGroups.has("c1:2026-12-25")).toBe(false);
     expect(forBill(value, "2027-01-25")).toHaveLength(4);
-    expect(forBill(value, "2027-01-25")[0].body).toBe("Check your bill and pay by 25-01-2027.");
+    expect(forBill(value, "2027-01-25")[0]).toMatchObject({
+      title: "Rewards: check if your bill is ready",
+      body: "Payment is usually due around 25 Jan. Add the bill in Vault when it arrives.",
+    });
   });
 
   it("keeps amounts out when privacy mode is on", () => {

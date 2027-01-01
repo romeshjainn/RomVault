@@ -37,6 +37,13 @@ export function formatShortDate(iso: string) {
   return formatDate(iso);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatDayMonth(iso: string) {
+  const [, month, day] = calendarDate(iso).split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]}`;
+}
+
 export function formatTime(time: string) {
   const [h, m] = time.split(":").map(Number);
   return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "pm" : "am"}`;

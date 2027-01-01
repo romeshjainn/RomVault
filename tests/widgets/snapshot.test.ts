@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWidgetSnapshot, type WidgetSource } from "@/lib/widgets/snapshot";
+import { ALL_ITEMS, buildWidgetSnapshot, type WidgetSource } from "@/lib/widgets/snapshot";
 import { account, creditCard } from "../relations/fixtures";
 
 const ACCOUNT_NUMBER = "50100123456789";
@@ -39,6 +39,24 @@ describe("buildWidgetSnapshot", () => {
     expect(snapshot.accounts[0].amount).toContain("98,765");
     expect(snapshot.accounts[1]).not.toHaveProperty("amount");
     expect(snapshot.cards[0].amount).toContain("4,321");
+  });
+
+  it("sends every balance, used amount and limit only when all items are in a widget", () => {
+    const one = buildWidgetSnapshot(source(), { showAmounts: true, selected }).cards[0];
+    expect(one).not.toHaveProperty("used");
+    expect(one).not.toHaveProperty("limit");
+    const all = buildWidgetSnapshot(source(), { showAmounts: true, selected: [ALL_ITEMS] });
+    expect(all.accounts.map((item) => item.amount)).toEqual(["₹98,765.00", "₹43,210.00"]);
+    expect(all.cards[0]).toMatchObject({ state: "due", dueOn: "2026-12-25", used: "₹5,432.00" });
+    expect(all.cards[0].limit).toContain("₹");
+    expect(amounts(buildWidgetSnapshot(source({ maskByDefault: true }), { showAmounts: true, selected: [ALL_ITEMS] }))).toBe(false);
+  });
+
+  it("gives no due date until a bill is added", () => {
+    const waiting = creditCard("c1", undefined, { outstanding: 5432, statementDay: 5, dueDay: 25, statements: undefined });
+    const [card] = buildWidgetSnapshot(source({ creditCards: [waiting] }), { showAmounts: false, selected }).cards;
+    expect(card.state).toBe("owed");
+    expect(card).not.toHaveProperty("dueOn");
   });
 
   it("carries the last 4 digits and never a full number or other details", () => {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CircleCheck, Pencil, Plus, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
-import { endingOf, expiryTextClass, formatDate, formatShortDate } from "@/lib/format";
+import { endingOf, expiryTextClass, formatDate, formatDayMonth } from "@/lib/format";
 import { billToneClass, getCardBills, isAutopayCheck, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
 import { creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
@@ -55,7 +55,7 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
     {
       id: "statement",
       label: "Statement date",
-      value: card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatShortDate(nextDateForDay(card.statementDay))}`,
+      value: card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatDayMonth(nextDateForDay(card.statementDay))}`,
       copyable: false,
       optional: true,
     },
@@ -110,9 +110,10 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                         <p className={cn("mt-0.5 flex items-center gap-1 text-sm font-medium", billToneClass[bill.tone])}>
                           {bill.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
                           {bill.tone === "paid" && <CircleCheck className="size-3.5" aria-hidden />}
-                          {isAutopayCheck(bill) ? (asks ? bill.label : `Autopay not confirmed, due ${formatShortDate(bill.dueDate!)}`) : bill.dueDate ? `${bill.label}, ${formatShortDate(bill.dueDate)}` : bill.label}
+                          {isAutopayCheck(bill) && !asks ? `Autopay not confirmed, due ${formatDayMonth(bill.dueDate!)}` : bill.label}
                         </p>
-                        {bill.carried && <p className="mt-0.5 text-xs text-destructive">{formatShortDate(bill.carried.statementDate)} bill not paid</p>}
+                        {bill.detail && <p className="mt-0.5 text-xs text-muted-foreground">{bill.detail}</p>}
+                        {bill.carried && <p className="mt-0.5 text-xs text-destructive">{formatDayMonth(bill.carried.statementDate)} bill not paid</p>}
                       </div>
                       <div className={cn("flex flex-wrap gap-2", primary && "max-sm:w-full")}>
                         {open && statement && (
@@ -141,12 +142,6 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                   );
                 })}
               </ul>
-              {dues.lastDue && (
-                <p className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-muted-foreground">Last payment due date</span>
-                  <span className="font-medium">{formatDate(dues.lastDue)}</span>
-                </p>
-              )}
               {autopayAccount && (
                 <p className="flex items-center gap-1.5 text-sm text-info">
                   <Repeat className="size-3.5 shrink-0" aria-hidden />
@@ -195,9 +190,9 @@ export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, o
                             <span className="block text-sm font-medium">{formatDate(statement.statementDate)}</span>
                             <span className={cn("block text-xs", statement.paidOn ? "text-success" : "text-muted-foreground")}>
                               {statement.paidOn
-                                ? `Paid ${formatShortDate(statement.paidOn)}`
+                                ? `Paid ${formatDayMonth(statement.paidOn)}`
                                 : statement.amount > 0
-                                  ? `Not paid, due ${formatShortDate(statement.dueDate)}`
+                                  ? `Not paid, due ${formatDayMonth(statement.dueDate)}`
                                   : "Nothing to pay"}
                             </span>
                           </span>

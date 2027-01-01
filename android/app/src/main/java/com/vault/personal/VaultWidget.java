@@ -9,6 +9,8 @@ import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import org.json.JSONObject;
 
 public abstract class VaultWidget extends AppWidgetProvider {
@@ -37,6 +39,7 @@ public abstract class VaultWidget extends AppWidgetProvider {
         WidgetStore store = new WidgetStore(context);
         draw(context, WidgetStore.ACCOUNTS, store.widgetIds(BankWidget.class));
         draw(context, WidgetStore.CARDS, store.widgetIds(CardWidget.class));
+        draw(context, WidgetStore.BALANCES, store.widgetIds(BalancesWidget.class));
     }
 
     static void draw(Context context, String kind, int[] widgetIds) {
@@ -44,7 +47,10 @@ public abstract class VaultWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         WidgetStore store = new WidgetStore(context);
         JSONObject snapshot = store.read();
-        for (int id : widgetIds) manager.updateAppWidget(id, render(context, store, snapshot, kind, id));
+        boolean balances = WidgetStore.BALANCES.equals(kind);
+        for (int id : widgetIds) {
+            manager.updateAppWidget(id, balances ? BalancesWidget.render(context, manager, store, snapshot, id) : render(context, store, snapshot, kind, id));
+        }
     }
 
     private static RemoteViews render(Context context, WidgetStore store, JSONObject snapshot, String kind, int widgetId) {
@@ -81,7 +87,7 @@ public abstract class VaultWidget extends AppWidgetProvider {
         return views;
     }
 
-    private static Uri itemUri(boolean card, String id) {
+    static Uri itemUri(boolean card, String id) {
         return new Uri.Builder()
             .scheme("vault")
             .authority("widget")
@@ -90,7 +96,7 @@ public abstract class VaultWidget extends AppWidgetProvider {
             .build();
     }
 
-    private static boolean stale(JSONObject snapshot) {
+    static boolean stale(JSONObject snapshot) {
         long at = snapshot == null ? 0 : snapshot.optLong(WidgetStore.AT);
         return at > 0 && System.currentTimeMillis() - at > STALE_MS;
     }
@@ -101,7 +107,7 @@ public abstract class VaultWidget extends AppWidgetProvider {
         return card ? R.string.widget_choose_card : R.string.widget_choose_bank;
     }
 
-    private static void show(RemoteViews views, int id, String text) {
+    static void show(RemoteViews views, int id, String text) {
         views.setTextViewText(id, text);
         views.setViewVisibility(id, text.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -124,8 +130,8 @@ public abstract class VaultWidget extends AppWidgetProvider {
         return context.getString(past ? R.string.widget_last_due : R.string.widget_due_date, date);
     }
 
-    private static String day(String iso) {
+    static String day(String iso) {
         if (!iso.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return null;
-        return iso.substring(8) + "-" + iso.substring(5, 7) + "-" + iso.substring(0, 4);
+        return LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH));
     }
 }

@@ -202,13 +202,15 @@ describe("CommandSearch", () => {
   });
 });
 
+const dueBill = { id: "b1", statementDate: "2026-11-05", dueDate: "2026-11-25", amount: 300 };
+
 describe("DashboardView", () => {
   it("shows exactly three money stats from the financial summary and drops the old sections", async () => {
     mocks.state = vaultState(
       {
         documents: [doc("d1", { title: "Passport", expiresOn: "2026-12-09" }), doc("d2", { title: "PAN" })],
         bankAccounts: [account("a1", { balance: 1000 })],
-        creditCards: [creditCard("cc1", undefined, { outstanding: 300 })],
+        creditCards: [creditCard("cc1", undefined, { outstanding: 300, statements: [dueBill] })],
         notes: [note("n1")],
       },
       { preferences: { maskByDefault: false, moneyOwed: [{ id: "o1", name: "Rent", amount: 0.1 }, { id: "o2", name: "Loan", amount: 0.2 }] } } as unknown as Partial<VaultState>,
@@ -241,11 +243,20 @@ describe("DashboardView", () => {
   });
 
   it("never says all caught up while a card bill is due", async () => {
-    mocks.state = vaultState({ creditCards: [creditCard("cc1", undefined, { outstanding: 300 })] });
+    mocks.state = vaultState({ creditCards: [creditCard("cc1", undefined, { outstanding: 300, statements: [dueBill] })] });
     await render(<DashboardView />);
     const attention = container.querySelector("#home-attention")!;
     expect(attention.textContent).not.toContain("All caught up");
     expect(attention.textContent).toContain("Only card bills need attention");
+  });
+
+  it("asks for a bill that was not added without calling it due", async () => {
+    mocks.state = vaultState({ creditCards: [creditCard("cc1", undefined, { outstanding: 300, statements: undefined })] });
+    await render(<DashboardView />);
+    const bills = container.querySelector("#home-bills")!.closest("section")!;
+    expect(bills.textContent).toContain("Bill expected 5 Nov");
+    expect(bills.textContent).not.toMatch(/overdue|days left|Due /);
+    expect(container.querySelector("#home-attention")!.textContent).not.toContain("All caught up");
   });
 
   it("says all caught up when nothing is due, and flags a missing recovery key and an old backup", async () => {

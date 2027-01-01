@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
-import { formatShortDate, plural } from "@/lib/format";
+import { getExpectedBills } from "@/lib/card-bills";
+import { formatDayMonth, plural } from "@/lib/format";
 import { utilizationTone, utilizationToneClass } from "@/lib/credit-cards";
 import { cardPortfolio } from "@/components/credit-cards/card-status";
 import { CardUtilizationList } from "@/components/credit-cards/card-utilization-list";
@@ -12,7 +13,8 @@ type CardPortfolioProps = { cards: CreditCard[]; today: string; show: boolean };
 export function CardPortfolio({ cards, today, show }: CardPortfolioProps) {
   const { dueThisCycle, overdue, open, nextDue, limit, percent, uncounted } = cardPortfolio(cards, today);
   const tone = utilizationTone(percent);
-  const nextDueText = nextDue ? `Next due ${formatShortDate(nextDue)}` : open > overdue ? `${plural(open - overdue, "bill")} to check` : undefined;
+  const expected = getExpectedBills(cards, today).length;
+  const nextDueText = nextDue ? `Next due ${formatDayMonth(nextDue)}` : open > overdue ? `${plural(open - overdue, "bill")} to check` : expected > 0 ? `${plural(expected, "bill")} to add` : undefined;
 
   return (
     <section aria-label="Credit card summary" className="rounded-xl border bg-card px-4 py-3.5 shadow-card md:px-5">

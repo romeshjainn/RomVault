@@ -33,4 +33,30 @@
     <string name="widget_setup_empty">There is nothing to show yet. Add it in Vault first, then add the widget again.</string>
     <string name="widget_open_button">Open Vault</string>
     <string name="widget_load_amount">Open Vault once to load the amount.</string>
+
+    <string name="widget_balances_name">Balances</string>
+    <string name="widget_balances_description">Every bank balance, and what each credit card has used and owes.</string>
+    <string name="widget_balances_empty">Add a bank account or card in Vault</string>
+    <string name="widget_balances_hidden">Amounts hidden. Open Vault to refresh.</string>
+    <string name="widget_hidden">Hidden</string>
+    <string name="widget_used">used</string>
+    <string name="widget_used_of">used of %1$s</string>
+    <string name="widget_due_today">Due today</string>
+    <string name="widget_autopay_today">Autopay today</string>
+    <plurals name="widget_due_in">
+        <item quantity="one">Due in %1$d day</item>
+        <item quantity="other">Due in %1$d days</item>
+    </plurals>
+    <plurals name="widget_autopay_in">
+        <item quantity="one">Autopay in %1$d day</item>
+        <item quantity="other">Autopay in %1$d days</item>
+    </plurals>
+    <plurals name="widget_overdue_by">
+        <item quantity="one">Overdue by %1$d day</item>
+        <item quantity="other">Overdue by %1$d days</item>
+    </plurals>
+    <plurals name="widget_more">
+        <item quantity="one">%1$d more in Vault</item>
+        <item quantity="other">%1$d more in Vault</item>
+    </plurals>
 </resources>

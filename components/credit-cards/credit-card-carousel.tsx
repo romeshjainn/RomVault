@@ -3,7 +3,7 @@
 import { Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
-import { endingOf, formatShortDate } from "@/lib/format";
+import { endingOf } from "@/lib/format";
 import { creditCardFace } from "@/lib/cards";
 import { billToneClass } from "@/lib/card-bills";
 import { amount } from "@/lib/credit-cards";
@@ -38,8 +38,8 @@ export function CreditCardCarousel({ cards, selectedId, reveal, showAmounts, onS
       getLabel={(card) => {
         const dues = cardDues(card, today);
         const status = dues.kind === "clear" ? "no dues" : showAmounts ? `${amount(dues.amount, true)} ${duesWord(dues, dues.tone === "overdue")}` : duesWord(dues, dues.tone === "overdue");
-        const lastDue = dues.lastDue ? `, last payment due ${formatShortDate(dues.lastDue)}` : "";
-        return `${card.nickname}, ${creditCardFace(card).bankName} card${endingOf(card.number, " ending ")}, ${status}${lastDue}`;
+        const note = dues.note ? `, ${dues.note}` : "";
+        return `${card.nickname}, ${creditCardFace(card).bankName} card${endingOf(card.number, " ending ")}, ${status}${note}`;
       }}
       label="Your credit cards"
       noun="Card"
@@ -62,9 +62,9 @@ export function CreditCardCarousel({ cards, selectedId, reveal, showAmounts, onS
                 )}
               </span>
             </span>
-            {dues.lastDue && (
+            {dues.note && (
               <span className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span className="truncate">Last payment due {formatShortDate(dues.lastDue)}</span>
+                <span className="truncate">{dues.note}</span>
                 {dues.autopay && (
                   <span className="flex shrink-0 items-center gap-1 text-info">
                     <Repeat className="size-3.5" aria-hidden />

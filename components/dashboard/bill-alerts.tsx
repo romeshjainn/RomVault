@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, CircleCheck, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { billUrgency, daysLeftLabel, type BillTone, type BillUrgency, type CardBill } from "@/lib/card-bills";
-import { endingOf, formatShortDate } from "@/lib/format";
+import { endingOf, formatDayMonth } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { BankMark } from "@/components/cards/bank-mark";
 import { Amount } from "@/components/money/amount";
@@ -13,6 +13,7 @@ import { DashboardSection } from "@/components/dashboard/dashboard-section";
 
 type BillAlertsProps = {
   bills: CardBill[];
+  expected: CardBill[];
   show: boolean;
   onMarkPaid: (bill: CardBill) => void;
   onAddBill: (bill: CardBill) => void;
@@ -30,9 +31,9 @@ const tone: Record<BillTone, { card: string; pill: string }> = {
   overdue: red,
   urgent: red,
   soon: amber,
-  generated: plain,
   upcoming: plain,
   autopay: plain,
+  expected: plain,
   paid: plain,
   idle: plain,
 };
@@ -43,8 +44,8 @@ function sortAlerts(bills: CardBill[]) {
   );
 }
 
-export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsProps) {
-  const sorted = sortAlerts(bills);
+export function BillAlerts({ bills, expected, show, onMarkPaid, onAddBill }: BillAlertsProps) {
+  const sorted = [...sortAlerts(bills), ...expected];
   const overdue = sorted.filter((bill) => billUrgency(bill) === "overdue").length;
   const soon = sorted.filter((bill) => billUrgency(bill) === "warning").length;
   const list = useRef<HTMLUListElement>(null);
@@ -78,6 +79,7 @@ export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsPro
       >
         {sorted.map((bill) => {
           const { card, dueDate } = bill;
+          const waiting = bill.tone === "expected";
           const colors = tone[bill.tone];
           return (
             <li
@@ -86,7 +88,7 @@ export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsPro
             >
               <Link
                 href={`/credit-cards?id=${card.id}`}
-                aria-label={`${card.nickname}, ${daysLeftLabel(bill)}`}
+                aria-label={`${card.nickname}, ${waiting ? bill.label : daysLeftLabel(bill)}`}
                 className="flex flex-1 flex-col gap-2.5 rounded-t-xl px-4 pt-3 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <span className="flex min-w-0 items-baseline gap-2">
@@ -101,17 +103,19 @@ export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsPro
                       {bill.amount !== undefined ? (
                         <Amount value={bill.amount} show={show} className="font-sans text-xl leading-tight font-bold tracking-tight" />
                       ) : (
-                        <span className="text-sm leading-tight font-semibold whitespace-nowrap text-muted-foreground">Amount not added</span>
+                        <span className="text-sm leading-tight font-semibold whitespace-nowrap text-muted-foreground">{waiting ? bill.label : "Amount not added"}</span>
                       )}
                       <span className="text-xs whitespace-nowrap text-muted-foreground">
-                        {dueDate ? `Due ${formatShortDate(dueDate)}` : "Due date not added"}
+                        {waiting ? bill.detail : dueDate ? `Due ${formatDayMonth(dueDate)}` : "Due date not added"}
                         {card.autopay && ", autopay on"}
                       </span>
                     </span>
                   </span>
-                  <span className={cn("shrink-0 rounded-lg px-2.5 py-1 text-sm font-bold whitespace-nowrap", colors.pill)}>
-                    {daysLeftLabel(bill)}
-                  </span>
+                  {!waiting && (
+                    <span className={cn("shrink-0 rounded-lg px-2.5 py-1 text-sm font-bold whitespace-nowrap", colors.pill)}>
+                      {daysLeftLabel(bill)}
+                    </span>
+                  )}
                 </span>
               </Link>
               <div className="flex justify-end px-2 pb-2">

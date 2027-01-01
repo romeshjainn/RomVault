@@ -1,8 +1,8 @@
 import type { CardReminderSettings, CreditCard, VaultDocument, Vehicle } from "@/lib/types";
-import { getCardBills, isActiveCard, isOpenBill } from "@/lib/card-bills";
+import { expectedCycle, getCardBills, isActiveCard, isOpenBill } from "@/lib/card-bills";
 import { dueDateAfter, nextStatementDate } from "@/lib/credit-cards";
 import { getDocumentType, reminderWindow } from "@/lib/document-types";
-import { formatInr, formatShortDate, localDateIso } from "@/lib/format";
+import { formatDayMonth, formatInr, formatShortDate, localDateIso } from "@/lib/format";
 import { documentExpiry, linkedInsuranceDocument, vehicleName } from "@/lib/vehicles";
 
 export const CARD_BILL_SOURCE = "card-bill";
@@ -29,6 +29,8 @@ function dueDatesOf(card: CreditCard, today: string): Due[] {
   const open: Due[] = getCardBills(card, today).flatMap((bill) =>
     isOpenBill(bill) && bill.dueDate ? [{ dueDate: bill.dueDate, amount: bill.amount }] : []
   );
+  const expected = expectedCycle(card, today)?.dueDate;
+  if (expected && !open.some((due) => due.dueDate === expected)) open.push({ dueDate: expected });
   if (card.statementDay && card.dueDay && isActiveCard(card)) {
     const dueDate = dueDateAfter(nextStatementDate(card.statementDay, today), card.dueDay);
     if (!open.some((due) => due.dueDate === dueDate)) open.push({ dueDate });
@@ -48,8 +50,14 @@ function whenText(daysBefore: number) {
 
 function textFor(card: CreditCard, { dueDate, amount }: Due, daysBefore: number, showAmounts: boolean) {
   const when = whenText(daysBefore);
-  const date = formatShortDate(dueDate);
+  const date = formatDayMonth(dueDate);
   const shown = amount !== undefined && showAmounts ? formatInr(amount) : undefined;
+  if (amount === undefined) {
+    return {
+      title: `${card.nickname}: check if your bill is ready`,
+      body: card.autopay ? `Autopay usually runs around ${date}. Keep enough balance in your account.` : `Payment is usually due around ${date}. Add the bill in Vault when it arrives.`,
+    };
+  }
   if (card.autopay) {
     return {
       title: `${card.nickname} autopay ${when}`,
@@ -57,7 +65,6 @@ function textFor(card: CreditCard, { dueDate, amount }: Due, daysBefore: number,
     };
   }
   const title = `${card.nickname} bill due ${when}`;
-  if (amount === undefined) return { title, body: `Check your bill and pay by ${date}.` };
   return { title, body: shown ? `${shown} to pay by ${date}.` : `Payment is due on ${date}.` };
 }
 

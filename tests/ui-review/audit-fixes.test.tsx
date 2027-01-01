@@ -136,11 +136,11 @@ describe("credit cards", () => {
     expect(saved[1].outstanding).toBe(900);
   });
 
-  it("calls an unrecorded bill overdue once its date passes", () => {
+  it("never calls a bill that was not added overdue", () => {
     const owned = creditCard("c1", undefined, { outstanding: 5000, balanceUpdatedOn: "2026-11-20", statementDay: 5, dueDay: 25 });
     const bills = getCardBills(owned, TODAY);
-    expect(bills[0]).toMatchObject({ tone: "overdue", label: "Overdue by 7 days" });
-    expect(summarizeBills(bills)).toMatchObject({ overdue: 1, dueSoon: 0 });
+    expect(bills[0]).toMatchObject({ tone: "expected", label: "Bill expected 5 Nov" });
+    expect(summarizeBills(bills)).toMatchObject({ overdue: 0, dueSoon: 0 });
   });
 });
 

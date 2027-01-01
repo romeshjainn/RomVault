@@ -29,6 +29,8 @@ final class WidgetStore {
     static final String ACCOUNTS = "accounts";
     static final String CARDS = "cards";
     static final String AT = "at";
+    static final String BALANCES = "balances";
+    static final String ALL_ITEMS = "*";
 
     private static final String PREFS = "vault_widgets";
     private static final String ENABLED = "enabled";
@@ -70,7 +72,7 @@ final class WidgetStore {
     }
 
     int widgetCount() {
-        return widgetIds(BankWidget.class).length + widgetIds(CardWidget.class).length;
+        return widgetIds(BankWidget.class).length + widgetIds(CardWidget.class).length + widgetIds(BalancesWidget.class).length;
     }
 
     String itemFor(int widgetId) {
@@ -81,6 +83,7 @@ final class WidgetStore {
         Set<String> items = new HashSet<>();
         for (int id : widgetIds(BankWidget.class)) if (itemFor(id) != null) items.add(itemFor(id));
         for (int id : widgetIds(CardWidget.class)) if (itemFor(id) != null) items.add(itemFor(id));
+        if (widgetIds(BalancesWidget.class).length > 0) items.add(ALL_ITEMS);
         return items;
     }
 
@@ -185,6 +188,7 @@ final class WidgetStore {
 
     private static JSONArray cleanItems(JSONArray items, boolean amounts, Set<String> selected) throws JSONException {
         JSONArray clean = new JSONArray();
+        boolean all = selected.contains(ALL_ITEMS);
         if (items == null) return clean;
         for (int index = 0; index < items.length() && index < MAX_ITEMS; index++) {
             JSONObject item = items.optJSONObject(index);
@@ -194,8 +198,9 @@ final class WidgetStore {
             JSONObject entry = new JSONObject();
             entry.put("id", id);
             entry.put("last4", digits.substring(Math.max(0, digits.length() - 4)));
-            for (String field : new String[] { "label", "bank", "state", "dueOn", "updatedOn" }) copy(item, entry, field);
-            if (amounts && selected.contains(id)) copy(item, entry, "amount");
+            for (String field : new String[] { "label", "bank", "state", "dueOn", "updatedOn", "autopay" }) copy(item, entry, field);
+            if (amounts && (all || selected.contains(id))) copy(item, entry, "amount");
+            if (amounts && all) for (String field : new String[] { "used", "limit" }) copy(item, entry, field);
             clean.put(entry);
         }
         return clean;

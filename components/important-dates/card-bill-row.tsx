@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Check, CreditCard, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { billToneClass, daysLeftLabel, type CardBill } from "@/lib/card-bills";
-import { endingOf, formatDate } from "@/lib/format";
+import { endingOf, formatDayMonth } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
 import { KindIcon } from "@/components/important-dates/kind-icon";
@@ -33,8 +33,8 @@ export function CardBillRow({ bill, show, onMarkPaid, onAddBill }: CardBillRowPr
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <span className="flex md:hidden">{left}</span>
             {dueDate && (
-              <time dateTime={dueDate} className="font-mono tabular-nums">
-                {formatDate(dueDate)}
+              <time dateTime={dueDate}>
+                Due {formatDayMonth(dueDate)}
               </time>
             )}
             {bill.amount === undefined ? <span>Amount not added</span> : <Amount value={bill.amount} show={show} />}

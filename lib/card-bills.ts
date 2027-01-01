@@ -1,11 +1,11 @@
 import type { BankAccount, CardStatement, CreditCard, Transaction, Reminder } from "@/lib/types";
-import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
+import { daysUntil, formatDayMonth, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
 import { dueDateAfter, lastStatementDate, nextStatementDate } from "@/lib/credit-cards";
 
 export const STATEMENT_HISTORY_LIMIT = 24;
 const CYCLE_TOLERANCE_DAYS = 10;
 
-export type BillTone = "overdue" | "urgent" | "soon" | "generated" | "upcoming" | "autopay" | "paid" | "idle";
+export type BillTone = "overdue" | "urgent" | "soon" | "upcoming" | "autopay" | "expected" | "paid" | "idle";
 
 export type CardBill = {
   key: string;
@@ -21,15 +21,15 @@ export type CardBill = {
   carried?: CardStatement;
 };
 
-const TONE_RANK: Record<BillTone, number> = { overdue: 0, urgent: 1, soon: 2, generated: 3, upcoming: 4, autopay: 5, paid: 6, idle: 7 };
+const TONE_RANK: Record<BillTone, number> = { overdue: 0, urgent: 1, soon: 2, upcoming: 3, autopay: 4, expected: 5, paid: 6, idle: 7 };
 
 export const billToneClass: Record<BillTone, string> = {
   overdue: "text-destructive",
   urgent: "text-urgent",
   soon: "text-warning",
-  generated: "text-info",
   upcoming: "text-info",
   autopay: "text-info",
+  expected: "text-muted-foreground",
   paid: "text-success",
   idle: "text-muted-foreground",
 };
@@ -82,9 +82,9 @@ export function expectedCycle(card: CreditCard, today = todayIso()) {
   return { statementDate, dueDate };
 }
 
-function dueTone(days: number, later: "upcoming" | "generated"): BillTone {
+function dueTone(days: number): BillTone {
   if (days <= URGENT_DAYS) return "urgent";
-  return days <= SOON_DAYS ? "soon" : later;
+  return days <= SOON_DAYS ? "soon" : "upcoming";
 }
 
 const AUTOPAY_CHECK_DAYS = 3;
@@ -92,12 +92,12 @@ const AUTOPAY_CHECK_DAYS = 3;
 const missedAutopayTone = (daysLeft: number): BillTone => (daysLeft >= -AUTOPAY_CHECK_DAYS ? "soon" : "urgent");
 
 function generatedOn(statementDate: string) {
-  return `Bill generated ${formatShortDate(statementDate)}`;
+  return `Bill generated ${formatDayMonth(statementDate)}`;
 }
 
 function recordedBill(card: CreditCard, statement: CardStatement, carried: CardStatement | undefined, today: string): CardBill {
   const daysLeft = daysUntil(statement.dueDate, today);
-  const when = relativeDays(daysLeft);
+  const when = `${formatDayMonth(statement.dueDate)}, ${relativeDays(daysLeft)}`;
   const base = {
     key: `${card.id}:${statement.id}`,
     card,
@@ -109,33 +109,28 @@ function recordedBill(card: CreditCard, statement: CardStatement, carried: CardS
     carried,
     detail: generatedOn(statement.statementDate),
   };
-  if (daysLeft < 0 && card.autopay) return { ...base, tone: missedAutopayTone(daysLeft), label: `Autopay ran on ${formatShortDate(statement.dueDate)}. Did it go through?` };
-  if (daysLeft < 0) return { ...base, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
+  if (daysLeft < 0 && card.autopay) return { ...base, tone: missedAutopayTone(daysLeft), label: `Autopay ran on ${formatDayMonth(statement.dueDate)}. Did it go through?` };
+  if (daysLeft < 0) return { ...base, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}, was due ${formatDayMonth(statement.dueDate)}` };
   if (card.autopay) return { ...base, tone: "autopay", label: `Autopay ${when}` };
-  return { ...base, tone: dueTone(daysLeft, "upcoming"), label: `Due ${when}` };
+  return { ...base, tone: dueTone(daysLeft), label: `Due ${when}` };
 }
 
-function expectedBill(card: CreditCard, cycle: { statementDate: string; dueDate?: string }, today: string): CardBill {
-  const base = {
-    key: `${card.id}:${cycle.statementDate}`,
+function expectedBill(card: CreditCard, statementDate: string): CardBill {
+  return {
+    key: `${card.id}:${statementDate}`,
     card,
-    statementDate: cycle.statementDate,
-    dueDate: cycle.dueDate,
-    detail: `Bill expected ${formatShortDate(cycle.statementDate)}`,
+    statementDate,
+    tone: "expected",
+    label: `Bill expected ${formatDayMonth(statementDate)}`,
+    detail: "Add it when it arrives",
   };
-  if (!cycle.dueDate) return { ...base, tone: "generated", label: "Due date not added" };
-  const daysLeft = daysUntil(cycle.dueDate, today);
-  const when = relativeDays(daysLeft);
-  if (daysLeft < 0 && card.autopay) return { ...base, daysLeft, tone: missedAutopayTone(daysLeft), label: `Autopay was due ${when}` };
-  if (daysLeft < 0) return { ...base, daysLeft, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
-  return { ...base, daysLeft, tone: dueTone(daysLeft, "generated"), label: `Due ${when}` };
 }
 
 function settledBill(card: CreditCard, latest: CardStatement | undefined, today: string): CardBill {
   const key = `${card.id}:settled`;
-  const detail = card.statementDay ? `Next bill ${formatShortDate(nextStatementDate(card.statementDay, today))}` : undefined;
+  const detail = card.statementDay ? `Next bill ${formatDayMonth(nextStatementDate(card.statementDay, today))}` : undefined;
   if (latest) {
-    const label = latest.amount > 0 && latest.paidOn ? `Paid ${formatShortDate(latest.paidOn)}` : "Nothing to pay";
+    const label = latest.amount > 0 && latest.paidOn ? `Paid ${formatDayMonth(latest.paidOn)}` : "Nothing to pay";
     return { key, card, tone: "paid", label, detail, statement: latest, statementDate: latest.statementDate, amount: latest.amount };
   }
   if (!card.statementDay || !card.dueDay) return { key, card, tone: "idle", label: "Bill dates not added", detail };
@@ -149,7 +144,7 @@ export function getCardBills(card: CreditCard, today = todayIso()): CardBill[] {
   const bills: CardBill[] = [];
   if (isOpenStatement(latest)) bills.push(recordedBill(card, latest, earlier.find(isOpenStatement), today));
   const cycle = expectedCycle(card, today);
-  if (cycle) bills.push(expectedBill(card, cycle, today));
+  if (cycle) bills.push(expectedBill(card, cycle.statementDate));
   if (bills.length === 0) bills.push(settledBill(card, latest, today));
   return sortBills(bills);
 }
@@ -167,11 +162,8 @@ export function getBills(cards: CreditCard[], today = todayIso()) {
   return sortBills(cards.flatMap((card) => getCardBills(card, today)));
 }
 
-export function lastPaymentDueDate(card: CreditCard, today = todayIso()) {
-  const recorded = statementsOf(card)[0]?.dueDate;
-  if (recorded) return recorded;
-  if (!card.statementDay || !card.dueDay) return undefined;
-  return dueDateAfter(lastStatementDate(card.statementDay, today), card.dueDay);
+export function lastPaymentDueDate(card: CreditCard) {
+  return statementsOf(card)[0]?.dueDate;
 }
 
 export function isAutopayCheck({ card, statement, daysLeft }: Pick<CardBill, "card" | "statement" | "daysLeft">) {
@@ -179,7 +171,11 @@ export function isAutopayCheck({ card, statement, daysLeft }: Pick<CardBill, "ca
 }
 
 export function isOpenBill(bill: CardBill) {
-  return bill.tone !== "paid" && bill.tone !== "idle";
+  return bill.tone !== "expected" && bill.tone !== "paid" && bill.tone !== "idle";
+}
+
+export function getExpectedBills(cards: CreditCard[], today = todayIso()) {
+  return getBills(cards, today).filter((bill) => bill.tone === "expected");
 }
 
 export function getOpenBills(cards: CreditCard[], today = todayIso()) {
