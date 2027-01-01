@@ -15,7 +15,6 @@ const source = (extra: Partial<WidgetSource> = {}): WidgetSource => ({
       statements: [{ id: "s", statementDate: "2026-12-05", dueDate: "2026-12-25", amount: 4321 }],
     }),
   ],
-  maskByDefault: false,
   today: "2026-12-10",
   ...extra,
 });
@@ -30,10 +29,6 @@ describe("buildWidgetSnapshot", () => {
     expect(snapshot.cards[0]).toMatchObject({ state: "due", dueOn: "2026-12-25" });
   });
 
-  it("leaves amounts out in privacy mode even when they are allowed", () => {
-    expect(amounts(buildWidgetSnapshot(source({ maskByDefault: true }), { showAmounts: true, selected }))).toBe(false);
-  });
-
   it("includes amounts only for items that are in a widget", () => {
     const snapshot = buildWidgetSnapshot(source(), { showAmounts: true, selected });
     expect(snapshot.accounts[0].amount).toContain("98,765");
@@ -45,11 +40,14 @@ describe("buildWidgetSnapshot", () => {
     const one = buildWidgetSnapshot(source(), { showAmounts: true, selected }).cards[0];
     expect(one).not.toHaveProperty("used");
     expect(one).not.toHaveProperty("limit");
+    expect(one).not.toHaveProperty("percent");
+    expect(buildWidgetSnapshot(source(), { showAmounts: true, selected })).not.toHaveProperty("total");
     const all = buildWidgetSnapshot(source(), { showAmounts: true, selected: [ALL_ITEMS] });
-    expect(all.accounts.map((item) => item.amount)).toEqual(["₹98,765.00", "₹43,210.00"]);
-    expect(all.cards[0]).toMatchObject({ state: "due", dueOn: "2026-12-25", used: "₹5,432.00" });
+    expect(all.accounts.map((item) => item.amount)).toEqual(["₹98,765", "₹43,210"]);
+    expect(all.cards[0]).toMatchObject({ state: "due", dueOn: "2026-12-25", used: "₹5,432", percent: expect.stringMatching(/^\d+$/) });
+    expect(all.total).toBe("₹1,41,975");
     expect(all.cards[0].limit).toContain("₹");
-    expect(amounts(buildWidgetSnapshot(source({ maskByDefault: true }), { showAmounts: true, selected: [ALL_ITEMS] }))).toBe(false);
+    expect(amounts(buildWidgetSnapshot(source(), { showAmounts: false, selected: [ALL_ITEMS] }))).toBe(false);
   });
 
   it("gives no due date until a bill is added", () => {

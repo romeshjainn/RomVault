@@ -31,6 +31,7 @@ final class WidgetStore {
     static final String AT = "at";
     static final String BALANCES = "balances";
     static final String ALL_ITEMS = "*";
+    static final String TOTAL = "total";
 
     private static final String PREFS = "vault_widgets";
     private static final String ENABLED = "enabled";
@@ -107,6 +108,7 @@ final class WidgetStore {
             Set<String> selected = selected();
             JSONObject clean = new JSONObject();
             clean.put(ACCOUNTS, cleanItems(snapshot.optJSONArray(ACCOUNTS), amounts, selected));
+            if (amounts && selected.contains(ALL_ITEMS)) copy(snapshot, clean, TOTAL);
             if (snapshot.optLong(AT) > 0) clean.put(AT, snapshot.optLong(AT));
             clean.put(CARDS, cleanItems(snapshot.optJSONArray(CARDS), amounts, selected));
 
@@ -200,7 +202,7 @@ final class WidgetStore {
             entry.put("last4", digits.substring(Math.max(0, digits.length() - 4)));
             for (String field : new String[] { "label", "bank", "state", "dueOn", "updatedOn", "autopay" }) copy(item, entry, field);
             if (amounts && (all || selected.contains(id))) copy(item, entry, "amount");
-            if (amounts && all) for (String field : new String[] { "used", "limit" }) copy(item, entry, field);
+            if (amounts && all) for (String field : new String[] { "used", "limit", "percent" }) copy(item, entry, field);
             clean.put(entry);
         }
         return clean;

@@ -1,8 +1,9 @@
 import type { BankAccount, CreditCard } from "@/lib/types";
 import { cardDues } from "@/components/credit-cards/card-dues";
 import { bankNameOf } from "@/lib/banks";
-import { owedOf } from "@/lib/credit-cards";
+import { owedOf, utilizationOf } from "@/lib/credit-cards";
 import { formatInr, lastFour, localDateIso } from "@/lib/format";
+import { sumMoney } from "@/lib/money";
 
 export type WidgetItem = {
   id: string;
@@ -13,14 +14,13 @@ export type WidgetItem = {
   amount?: string;
 };
 
-export type WidgetCardItem = WidgetItem & { state: "due" | "owed" | "clear"; dueOn?: string; autopay?: boolean; used?: string; limit?: string };
+export type WidgetCardItem = WidgetItem & { state: "due" | "owed" | "clear"; dueOn?: string; autopay?: boolean; used?: string; limit?: string; percent?: string };
 
-export type WidgetSnapshot = { accounts: WidgetItem[]; cards: WidgetCardItem[] };
+export type WidgetSnapshot = { accounts: WidgetItem[]; cards: WidgetCardItem[]; total?: string };
 
 export type WidgetSource = {
   bankAccounts: BankAccount[];
   creditCards: CreditCard[];
-  maskByDefault: boolean;
   today: string;
 };
 
@@ -29,6 +29,10 @@ export type WidgetAccess = { showAmounts: boolean; selected: readonly string[] }
 export const ALL_ITEMS = "*";
 
 const LONG_NUMBER = /\d(?:[\s-]?\d){4,}/g;
+
+function shortInr(value: number) {
+  return formatInr(value).replace(/\.00$/, "");
+}
 
 function safeLabel(label: string) {
   return label.replace(LONG_NUMBER, (digits) => `··${lastFour(digits)}`).trim();
@@ -50,7 +54,7 @@ function base(item: BankAccount | CreditCard, number: string): WidgetItem {
 function accountItem(account: BankAccount, withAmount: boolean): WidgetItem {
   const item = base(account, account.accountNumber);
   if (!withAmount) return item;
-  return { ...item, amount: account.balance === undefined ? "No balance yet" : formatInr(account.balance) };
+  return { ...item, amount: account.balance === undefined ? "No balance yet" : shortInr(account.balance) };
 }
 
 function cardItem(card: CreditCard, today: string, withAmount: boolean, withUsage: boolean): WidgetCardItem {
@@ -63,18 +67,19 @@ function cardItem(card: CreditCard, today: string, withAmount: boolean, withUsag
     state,
     ...(dueOn && { dueOn }),
     ...(card.autopay && { autopay: true }),
-    ...(withAmount && state !== "clear" && { amount: formatInr(dues.amount) }),
-    ...(withUsage && { used: formatInr(owedOf(card)) }),
-    ...(withUsage && card.creditLimit > 0 && { limit: formatInr(card.creditLimit) }),
+    ...(withAmount && state !== "clear" && { amount: shortInr(dues.amount) }),
+    ...(withUsage && { used: shortInr(owedOf(card)) }),
+    ...(withUsage && card.creditLimit > 0 && { limit: shortInr(card.creditLimit), percent: String(Math.min(100, Math.round(utilizationOf(card)))) }),
   };
 }
 
 export function buildWidgetSnapshot(source: WidgetSource, access: WidgetAccess): WidgetSnapshot {
-  const allowed = access.showAmounts && !source.maskByDefault;
-  const all = allowed && access.selected.includes(ALL_ITEMS);
-  const withAmount = (id: string) => all || (allowed && access.selected.includes(id));
+  const all = access.showAmounts && access.selected.includes(ALL_ITEMS);
+  const balances = source.bankAccounts.flatMap(({ balance }) => balance ?? []);
+  const withAmount = (id: string) => all || (access.showAmounts && access.selected.includes(id));
   return {
     accounts: source.bankAccounts.map((account) => accountItem(account, withAmount(account.id))),
     cards: source.creditCards.map((card) => cardItem(card, source.today, withAmount(card.id), all)),
+    ...(all && balances.length > 0 && { total: shortInr(sumMoney(balances)) }),
   };
 }

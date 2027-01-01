@@ -12,15 +12,14 @@ const SYNC_DELAY_MS = 400;
 
 export function WidgetSync() {
   const router = useRouter();
-  const { bankAccounts, creditCards, preferences } = useVault();
+  const { bankAccounts, creditCards } = useVault();
   const { phase, sessionEnded } = useVaultSync();
   const today = useToday();
-  const { maskByDefault } = preferences;
   const ready = phase === "ready" && !sessionEnded;
 
   useEffect(() => {
     if (!ready || !isNativeAndroid()) return;
-    const sync = () => void syncWidgets({ bankAccounts, creditCards, maskByDefault, today }).catch(() => undefined);
+    const sync = () => void syncWidgets({ bankAccounts, creditCards, today }).catch(() => undefined);
     const onVisibility = () => {
       if (document.visibilityState === "visible") sync();
     };
@@ -30,7 +29,7 @@ export function WidgetSync() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [ready, bankAccounts, creditCards, maskByDefault, today]);
+  }, [ready, bankAccounts, creditCards, today]);
 
   useEffect(() => {
     if (!ready || !isNativeAndroid()) return;

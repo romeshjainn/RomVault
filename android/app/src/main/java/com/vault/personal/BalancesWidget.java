@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -17,10 +18,16 @@ import org.json.JSONObject;
 
 public class BalancesWidget extends VaultWidget {
 
-    private static final int ROW_DP = 40;
-    private static final int FRAME_DP = 24;
-    private static final int LINE_DP = 18;
-    private static final int DEFAULT_HEIGHT_DP = 180;
+    private static final int FRAME_DP = 32;
+    private static final int TOTAL_DP = 62;
+    private static final int TITLE_DP = 26;
+    private static final int MESSAGE_DP = 20;
+    private static final int ACCOUNT_DP = 32;
+    private static final int DIVIDER_DP = 13;
+    private static final int CARD_DP = 56;
+    private static final int MORE_DP = 20;
+    private static final int DEFAULT_HEIGHT_DP = 250;
+    private static final int SOON_DAYS = 14;
 
     @Override
     String kind() {
@@ -35,52 +42,89 @@ public class BalancesWidget extends VaultWidget {
     static RemoteViews render(Context context, AppWidgetManager manager, WidgetStore store, JSONObject snapshot, int widgetId) {
         List<JSONObject> accounts = items(snapshot, WidgetStore.ACCOUNTS);
         List<JSONObject> cards = dueFirst(items(snapshot, WidgetStore.CARDS));
-        int total = accounts.size() + cards.size();
+        String total = snapshot == null ? "" : snapshot.optString(WidgetStore.TOTAL);
+        String message = message(context, store, snapshot, accounts, cards);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_balances);
-        views.removeAllViews(R.id.widget_rows);
+        views.removeAllViews(R.id.widget_accounts);
+        views.removeAllViews(R.id.widget_cards);
         views.setOnClickPendingIntent(android.R.id.background, open(context, widgetId, null));
-        if (total == 0) {
-            int message = !store.isEnabled() ? R.string.widget_off : snapshot == null ? R.string.widget_open : R.string.widget_balances_empty;
-            show(views, R.id.widget_message, context.getString(message));
-            show(views, R.id.widget_updated, "");
-            show(views, R.id.widget_more, "");
-            return views;
-        }
+        show(views, R.id.widget_title, total.isEmpty() ? context.getString(R.string.widget_balances_name) : "");
+        show(views, R.id.widget_total, total);
+        show(views, R.id.widget_caption, total.isEmpty() ? "" : context.getString(R.string.widget_total));
+        show(views, R.id.widget_updated, updated(context, snapshot, accounts));
+        show(views, R.id.widget_message, message);
 
-        boolean amounts = false;
-        for (JSONObject item : accounts) amounts |= item.has("amount");
-        for (JSONObject item : cards) amounts |= item.has("used");
-        show(views, R.id.widget_message, amounts ? "" : context.getString(R.string.widget_balances_hidden));
-        show(views, R.id.widget_updated, stale(snapshot) ? context.getString(R.string.widget_stale) : "");
+        float scale = Math.max(1f, context.getResources().getConfiguration().fontScale);
+        float space = height(context, manager.getAppWidgetOptions(widgetId)) - FRAME_DP - scale * ((total.isEmpty() ? TITLE_DP : TOTAL_DP) + (message.isEmpty() ? 0 : MESSAGE_DP));
+        int all = accounts.size() + cards.size();
+        int[] rows = { accounts.size(), cards.size() };
+        if (rowsHeight(rows[0], rows[1]) * scale > space) rows = fit(accounts.size(), cards.size(), space / scale - MORE_DP);
 
-        int fits = rowsThatFit(context, manager.getAppWidgetOptions(widgetId), amounts, total);
-        int accountRows = Math.min(accounts.size(), Math.max(fits - cards.size(), (fits + 1) / 2));
-        int cardRows = Math.min(cards.size(), fits - accountRows);
-        for (JSONObject item : accounts.subList(0, accountRows)) views.addView(R.id.widget_rows, row(context, widgetId, item, false));
-        for (JSONObject item : cards.subList(0, cardRows)) views.addView(R.id.widget_rows, row(context, widgetId, item, true));
-
-        int hidden = total - accountRows - cardRows;
+        for (JSONObject item : accounts.subList(0, rows[0])) views.addView(R.id.widget_accounts, account(context, widgetId, item));
+        for (JSONObject item : cards.subList(0, rows[1])) views.addView(R.id.widget_cards, card(context, widgetId, item));
+        views.setViewVisibility(R.id.widget_divider, rows[0] > 0 && rows[1] > 0 ? View.VISIBLE : View.GONE);
+        int hidden = all - rows[0] - rows[1];
         show(views, R.id.widget_more, hidden == 0 ? "" : context.getResources().getQuantityString(R.plurals.widget_more, hidden, hidden));
         return views;
     }
 
-    private static RemoteViews row(Context context, int widgetId, JSONObject item, boolean card) {
-        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_balances_row);
-        String last4 = item.optString("last4");
-        String label = item.optString("label");
-        String due = card && item.optString("state").equals("due") ? due(context, item) : "";
-        String value = item.optString(card ? "used" : "amount");
-        String limit = item.optString("limit");
-        String usage = limit.isEmpty() ? context.getString(R.string.widget_used) : context.getString(R.string.widget_used_of, limit);
+    private static String message(Context context, WidgetStore store, JSONObject snapshot, List<JSONObject> accounts, List<JSONObject> cards) {
+        if (!store.isEnabled()) return context.getString(R.string.widget_off);
+        if (snapshot == null) return context.getString(R.string.widget_open);
+        if (accounts.isEmpty() && cards.isEmpty()) return context.getString(R.string.widget_balances_empty);
+        if (!store.showsAmounts()) return context.getString(R.string.widget_balances_hidden);
+        for (JSONObject item : accounts) if (item.has("amount")) return "";
+        for (JSONObject item : cards) if (item.has("used")) return "";
+        return context.getString(R.string.widget_balances_load);
+    }
 
-        show(row, R.id.row_label, last4.isEmpty() ? label : label + " ·· " + last4);
-        show(row, R.id.row_due, due);
-        show(row, R.id.row_detail, due.isEmpty() ? item.optString("bank") : "");
-        show(row, R.id.row_amount, value.isEmpty() ? context.getString(R.string.widget_hidden) : value);
-        show(row, R.id.row_usage, card && !value.isEmpty() ? usage : "");
-        row.setOnClickPendingIntent(R.id.row, open(context, widgetId, itemUri(card, item.optString("id"))));
+    private static String updated(Context context, JSONObject snapshot, List<JSONObject> accounts) {
+        if (stale(snapshot)) return context.getString(R.string.widget_stale);
+        String latest = "";
+        for (JSONObject item : accounts) if (item.optString("updatedOn").compareTo(latest) > 0) latest = item.optString("updatedOn");
+        String date = day(latest);
+        return date == null ? "" : context.getString(R.string.widget_updated, date);
+    }
+
+    private static RemoteViews account(Context context, int widgetId, JSONObject item) {
+        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_balances_row);
+        show(row, R.id.row_label, label(item));
+        show(row, R.id.row_amount, item.optString("amount"));
+        row.setOnClickPendingIntent(R.id.row, open(context, widgetId, itemUri(false, item.optString("id"))));
         return row;
+    }
+
+    private static RemoteViews card(Context context, int widgetId, JSONObject item) {
+        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_balances_card);
+        String used = item.optString("used");
+        String limit = item.optString("limit");
+        String percent = item.optString("percent");
+        show(row, R.id.row_label, label(item));
+        show(row, R.id.row_used, used.isEmpty() ? "" : context.getString(R.string.widget_used, used));
+        show(row, R.id.row_limit, limit.isEmpty() ? "" : context.getString(R.string.widget_limit, limit));
+        row.setViewVisibility(R.id.row_bar, percent.matches("[0-9]{1,3}") ? View.VISIBLE : View.GONE);
+        if (percent.matches("[0-9]{1,3}")) row.setProgressBar(R.id.row_bar, 100, Integer.parseInt(percent), false);
+
+        String due = item.optString("state").equals("due") ? due(context, item) : "";
+        boolean autopay = item.optString("autopay").equals("true");
+        int days = due.isEmpty() ? 0 : daysUntil(item.optString("dueOn"));
+        boolean overdue = days < 0 && !autopay;
+        boolean soon = !overdue && days <= SOON_DAYS;
+        show(row, R.id.row_overdue, overdue ? due : "");
+        show(row, R.id.row_soon, soon ? due : "");
+        show(row, R.id.row_due, overdue || soon ? "" : due);
+        row.setOnClickPendingIntent(R.id.row, open(context, widgetId, itemUri(true, item.optString("id"))));
+        return row;
+    }
+
+    private static String label(JSONObject item) {
+        String last4 = item.optString("last4");
+        return last4.isEmpty() ? item.optString("label") : item.optString("label") + " ·· " + last4;
+    }
+
+    private static int daysUntil(String iso) {
+        return (int) ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(iso));
     }
 
     private static String due(Context context, JSONObject item) {
@@ -88,22 +132,38 @@ public class BalancesWidget extends VaultWidget {
         String date = day(iso);
         if (date == null) return "";
         boolean autopay = item.optString("autopay").equals("true");
-        int days = (int) ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(iso));
+        int days = daysUntil(iso);
         if (days == 0) return context.getString(autopay ? R.string.widget_autopay_today : R.string.widget_due_today);
         if (days > 0) return context.getResources().getQuantityString(autopay ? R.plurals.widget_autopay_in : R.plurals.widget_due_in, days, days);
         if (autopay) return context.getString(R.string.widget_was_due, date);
         return context.getResources().getQuantityString(R.plurals.widget_overdue_by, -days, -days);
     }
 
-    private static int rowsThatFit(Context context, Bundle options, boolean amounts, int total) {
-        Configuration config = context.getResources().getConfiguration();
-        boolean landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
+    private static int height(Context context, Bundle options) {
+        boolean landscape = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         int height = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-        float scale = Math.max(1f, config.fontScale);
-        float space = (height > 0 ? height : DEFAULT_HEIGHT_DP) - FRAME_DP - LINE_DP * scale * (amounts ? 1 : 2);
-        float row = ROW_DP * scale;
-        if (total * row <= space) return total;
-        return Math.max(1, (int) ((space - LINE_DP * scale) / row));
+        return height > 0 ? height : DEFAULT_HEIGHT_DP;
+    }
+
+    private static int rowsHeight(int accounts, int cards) {
+        return accounts * ACCOUNT_DP + cards * CARD_DP + (accounts > 0 && cards > 0 ? DIVIDER_DP : 0);
+    }
+
+    private static int[] fit(int accounts, int cards, float space) {
+        int[] rows = { 0, 0 };
+        boolean added = true;
+        while (added) {
+            added = false;
+            if (rows[0] < accounts && rowsHeight(rows[0] + 1, rows[1]) <= space) {
+                rows[0]++;
+                added = true;
+            }
+            if (rows[1] < cards && rowsHeight(rows[0], rows[1] + 1) <= space) {
+                rows[1]++;
+                added = true;
+            }
+        }
+        return rows;
     }
 
     private static List<JSONObject> items(JSONObject snapshot, String kind) {

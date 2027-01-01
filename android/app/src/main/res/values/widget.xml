@@ -4,6 +4,11 @@
     <color name="widget_border">#E3E5E8</color>
     <color name="widget_text">#14171C</color>
     <color name="widget_muted">#646A74</color>
+    <color name="widget_track">#E6E8EB</color>
+    <color name="widget_soon">#855000</color>
+    <color name="widget_soon_surface">#FBEFD9</color>
+    <color name="widget_overdue">#B3261E</color>
+    <color name="widget_overdue_surface">#FBE7E5</color>
     <dimen name="widget_radius">16dp</dimen>
 
     <style name="WidgetConfigureTheme" parent="Theme.AppCompat.DayNight.Dialog" />
@@ -37,10 +42,11 @@
     <string name="widget_balances_name">Balances</string>
     <string name="widget_balances_description">Every bank balance, and what each credit card has used and owes.</string>
     <string name="widget_balances_empty">Add a bank account or card in Vault</string>
-    <string name="widget_balances_hidden">Amounts hidden. Open Vault to refresh.</string>
-    <string name="widget_hidden">Hidden</string>
-    <string name="widget_used">used</string>
-    <string name="widget_used_of">used of %1$s</string>
+    <string name="widget_balances_hidden">To see amounts, turn them on in Vault settings</string>
+    <string name="widget_balances_load">Open Vault once to load amounts</string>
+    <string name="widget_total">Total in banks</string>
+    <string name="widget_used">%1$s used</string>
+    <string name="widget_limit">of %1$s</string>
     <string name="widget_due_today">Due today</string>
     <string name="widget_autopay_today">Autopay today</string>
     <plurals name="widget_due_in">

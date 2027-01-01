@@ -14,7 +14,7 @@ vi.mock("@/lib/ota/native", () => ({ getNativeInfo: async () => ({ version: "1.0
 const { checkNativeRelease, installNativeRelease, newerRelease } = await import("@/lib/native/app-updater");
 const { clearWidgets, getWidgetStatus, syncWidgets } = await import("@/lib/widgets/native");
 
-const source = { bankAccounts: [], creditCards: [], maskByDefault: false, today: "2026-12-10" };
+const source = { bankAccounts: [], creditCards: [], today: "2026-12-10" };
 
 beforeEach(() => {
   mocks.available = [];

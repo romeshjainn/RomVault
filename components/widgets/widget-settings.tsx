@@ -10,10 +10,9 @@ import { SettingsGroup } from "@/components/settings/settings-group";
 import { Switch } from "@/components/ui/switch";
 
 export function WidgetSettings() {
-  const { bankAccounts, creditCards, preferences } = useVault();
+  const { bankAccounts, creditCards } = useVault();
   const [options, setOptions] = useState<WidgetOptions | null>(null);
   const [pending, setPending] = useState(false);
-  const { maskByDefault } = preferences;
 
   useEffect(() => {
     let live = true;
@@ -33,7 +32,7 @@ export function WidgetSettings() {
       const saved = await setWidgetOptions(next);
       if (!saved) return;
       setOptions(saved);
-      await syncWidgets({ bankAccounts, creditCards, maskByDefault, today: todayIso() });
+      await syncWidgets({ bankAccounts, creditCards, today: todayIso() });
     } catch {
       toast.error("Couldn't update the widgets. Try again.");
     } finally {
@@ -44,7 +43,7 @@ export function WidgetSettings() {
   return (
     <SettingsGroup
       title="Home-screen widgets"
-      description="Show a bank balance or a card's dues on this phone's home screen. To add one, press and hold the home screen and choose Widgets."
+      description="Show your balances and card dues on this phone's home screen. To add one, press and hold the home screen and choose Widgets."
     >
       <SettingRow
         label="Allow widgets"
@@ -60,16 +59,12 @@ export function WidgetSettings() {
       {options.enabled && (
         <SettingRow
           label="Show amounts on home screen"
-          description={
-            maskByDefault
-              ? "Privacy mode is on, so amounts stay hidden."
-              : "Anyone who sees your home screen can read them."
-          }
+          description="Widgets always show balances, even in privacy mode. Anyone who sees your home screen can read them."
         >
           <Switch
             aria-label="Show amounts on home screen"
-            checked={options.showAmounts && !maskByDefault}
-            disabled={pending || maskByDefault}
+            checked={options.showAmounts}
+            disabled={pending}
             onCheckedChange={(showAmounts) => void change({ enabled: true, showAmounts })}
           />
         </SettingRow>
