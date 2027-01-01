@@ -42,10 +42,11 @@ describe("buildWidgetSnapshot", () => {
     expect(one).not.toHaveProperty("limit");
     expect(one).not.toHaveProperty("percent");
     expect(buildWidgetSnapshot(source(), { showAmounts: true, selected })).not.toHaveProperty("total");
+    expect(buildWidgetSnapshot(source(), { showAmounts: true, selected })).not.toHaveProperty("cardTotal");
     const all = buildWidgetSnapshot(source(), { showAmounts: true, selected: [ALL_ITEMS] });
     expect(all.accounts.map((item) => item.amount)).toEqual(["₹98,765", "₹43,210"]);
     expect(all.cards[0]).toMatchObject({ state: "due", dueOn: "2026-12-25", used: "₹5,432", percent: expect.stringMatching(/^\d+$/) });
-    expect(all.total).toBe("₹1,41,975");
+    expect(all).toMatchObject({ total: "₹1,41,975", cardTotal: "₹5,432" });
     expect(all.cards[0].limit).toContain("₹");
     expect(amounts(buildWidgetSnapshot(source(), { showAmounts: false, selected: [ALL_ITEMS] }))).toBe(false);
   });

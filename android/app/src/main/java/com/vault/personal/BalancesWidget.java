@@ -4,9 +4,12 @@ import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
@@ -18,14 +21,17 @@ import org.json.JSONObject;
 
 public class BalancesWidget extends VaultWidget {
 
-    private static final int FRAME_DP = 32;
-    private static final int TOTAL_DP = 62;
-    private static final int TITLE_DP = 26;
-    private static final int MESSAGE_DP = 20;
-    private static final int ACCOUNT_DP = 32;
-    private static final int DIVIDER_DP = 13;
-    private static final int CARD_DP = 56;
-    private static final int MORE_DP = 20;
+    private static final int FRAME_DP = 24;
+    private static final int TILES_DP = 66;
+    private static final int PAIR_DP = 54;
+    private static final int CARD_DP = 71;
+    private static final int PLAIN_CARD_DP = 40;
+    private static final int HEADER_DP = 60;
+    private static final int ACCOUNT_DP = 48;
+    private static final int CARD_PADDING_DP = 7;
+    private static final int STRETCH_DP = 16;
+    private static final int NARROW_DP = 300;
+    private static final int FOOTER_DP = 18;
     private static final int DEFAULT_HEIGHT_DP = 250;
     private static final int SOON_DAYS = 14;
 
@@ -43,29 +49,48 @@ public class BalancesWidget extends VaultWidget {
         List<JSONObject> accounts = items(snapshot, WidgetStore.ACCOUNTS);
         List<JSONObject> cards = dueFirst(items(snapshot, WidgetStore.CARDS));
         String total = snapshot == null ? "" : snapshot.optString(WidgetStore.TOTAL);
-        String message = message(context, store, snapshot, accounts, cards);
+        String cardTotal = snapshot == null ? "" : snapshot.optString(WidgetStore.CARD_TOTAL);
+        String message = total.isEmpty() && cardTotal.isEmpty() ? message(context, store, snapshot, accounts, cards) : "";
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_balances);
         views.removeAllViews(R.id.widget_accounts);
         views.removeAllViews(R.id.widget_cards);
         views.setOnClickPendingIntent(android.R.id.background, open(context, widgetId, null));
-        show(views, R.id.widget_title, total.isEmpty() ? context.getString(R.string.widget_balances_name) : "");
-        show(views, R.id.widget_total, total);
-        show(views, R.id.widget_caption, total.isEmpty() ? "" : context.getString(R.string.widget_total));
-        show(views, R.id.widget_updated, updated(context, snapshot, accounts));
-        show(views, R.id.widget_message, message);
+        views.setViewVisibility(R.id.widget_banner, message.isEmpty() ? View.GONE : View.VISIBLE);
+        views.setTextViewText(R.id.widget_message, message);
+        views.setViewVisibility(R.id.widget_bank_tile, total.isEmpty() ? View.GONE : View.VISIBLE);
+        views.setTextViewText(R.id.widget_total, total);
+        views.setViewVisibility(R.id.widget_card_tile, cardTotal.isEmpty() ? View.GONE : View.VISIBLE);
+        views.setTextViewText(R.id.widget_card_total, cardTotal);
 
         float scale = Math.max(1f, context.getResources().getConfiguration().fontScale);
-        float space = height(context, manager.getAppWidgetOptions(widgetId)) - FRAME_DP - scale * ((total.isEmpty() ? TITLE_DP : TOTAL_DP) + (message.isEmpty() ? 0 : MESSAGE_DP));
-        int all = accounts.size() + cards.size();
-        int[] rows = { accounts.size(), cards.size() };
-        if (rowsHeight(rows[0], rows[1]) * scale > space) rows = fit(accounts.size(), cards.size(), space / scale - MORE_DP);
+        Bundle options = manager.getAppWidgetOptions(widgetId);
+        float space = (height(context, options) - FRAME_DP) / scale - TILES_DP - FOOTER_DP;
+        boolean narrow = narrow(context, options);
+        int perRow = narrow ? 1 : 2;
+        int cardHeight = cardTotal.isEmpty() ? PLAIN_CARD_DP : CARD_DP;
+        boolean cardFirst = !cards.isEmpty() && cards.get(0).optString("state").equals("due") && space < PAIR_DP + cardHeight;
+        int[] rows = fit((accounts.size() + perRow - 1) / perRow, cards.size(), cardHeight, cardFirst, space);
+        int shown = Math.min(accounts.size(), rows[0] * perRow);
+        float left = space - rows[0] * PAIR_DP - rows[1] * cardHeight;
+        float stretch = Math.max(0, Math.min(STRETCH_DP, left / (1 + rows[0] + rows[1])));
+        stretchTo(views, R.id.widget_header, HEADER_DP + stretch);
 
-        for (JSONObject item : accounts.subList(0, rows[0])) views.addView(R.id.widget_accounts, account(context, widgetId, item));
-        for (JSONObject item : cards.subList(0, rows[1])) views.addView(R.id.widget_cards, card(context, widgetId, item));
-        views.setViewVisibility(R.id.widget_divider, rows[0] > 0 && rows[1] > 0 ? View.VISIBLE : View.GONE);
-        int hidden = all - rows[0] - rows[1];
+        for (int index = 0; index < shown; index += perRow) {
+            RemoteViews pair = new RemoteViews(context.getPackageName(), R.layout.widget_balances_pair);
+            pair.addView(R.id.pair_start, account(context, widgetId, accounts.get(index)));
+            stretchTo(pair, R.id.pair, ACCOUNT_DP + stretch);
+            boolean both = !narrow && index + 1 < shown;
+            pair.setViewVisibility(R.id.pair_end, both ? View.VISIBLE : View.GONE);
+            pair.setViewVisibility(R.id.pair_gap, both ? View.VISIBLE : View.GONE);
+            if (both) pair.addView(R.id.pair_end, account(context, widgetId, accounts.get(index + 1)));
+            views.addView(R.id.widget_accounts, pair);
+        }
+        for (JSONObject item : cards.subList(0, rows[1])) views.addView(R.id.widget_cards, card(context, widgetId, item, narrow, stretch));
+
+        int hidden = accounts.size() - shown + cards.size() - rows[1];
         show(views, R.id.widget_more, hidden == 0 ? "" : context.getResources().getQuantityString(R.plurals.widget_more, hidden, hidden));
+        show(views, R.id.widget_updated, updated(context, snapshot, accounts));
         return views;
     }
 
@@ -89,18 +114,49 @@ public class BalancesWidget extends VaultWidget {
 
     private static RemoteViews account(Context context, int widgetId, JSONObject item) {
         RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_balances_row);
-        show(row, R.id.row_label, label(item));
-        show(row, R.id.row_amount, item.optString("amount"));
+        String amount = item.optString("amount");
+        row.setInt(R.id.row_badge, "setColorFilter", brandColor(context, item));
+        row.setTextViewText(R.id.row_mark, item.optString("mark"));
+        show(row, R.id.row_label, item.optString("label"));
+        show(row, R.id.row_amount, amount.isEmpty() ? "·· " + item.optString("last4") : amount);
         row.setOnClickPendingIntent(R.id.row, open(context, widgetId, itemUri(false, item.optString("id"))));
         return row;
     }
 
-    private static RemoteViews card(Context context, int widgetId, JSONObject item) {
+    private static int brandColor(Context context, JSONObject item) {
+        switch (item.optString("brand")) {
+            case "hdfc": return context.getColor(R.color.widget_brand_blue);
+            case "sbi": return context.getColor(R.color.widget_brand_sky);
+            case "icici":
+            case "bob": return context.getColor(R.color.widget_brand_orange);
+            case "axis":
+            case "indusind": return context.getColor(R.color.widget_brand_magenta);
+            case "kotak": return context.getColor(R.color.widget_brand_red);
+            case "au":
+            case "pnb": return context.getColor(R.color.widget_brand_amber);
+            case "yes":
+            case "union": return context.getColor(R.color.widget_brand_indigo);
+            case "idfc": return context.getColor(R.color.widget_brand_plum);
+            case "canara":
+            case "federal": return context.getColor(R.color.widget_brand_cyan);
+            case "idbi": return context.getColor(R.color.widget_brand_green);
+            default: return context.getColor(R.color.widget_brand_slate);
+        }
+    }
+
+    private static RemoteViews card(Context context, int widgetId, JSONObject item, boolean narrow, float stretch) {
         RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_balances_card);
+        float density = context.getResources().getDisplayMetrics().density;
+        int side = Math.round(10 * density);
+        int edge = Math.round((CARD_PADDING_DP + stretch / 2) * density);
+        row.setViewPadding(R.id.row, side, edge, side, edge);
         String used = item.optString("used");
         String limit = item.optString("limit");
         String percent = item.optString("percent");
-        show(row, R.id.row_label, label(item));
+        int color = brandColor(context, item);
+        row.setInt(R.id.row_badge, "setColorFilter", color);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) row.setColorStateList(R.id.row_bar, "setProgressTintList", ColorStateList.valueOf(color));
+        show(row, R.id.row_label, narrow ? item.optString("label") : label(item));
         show(row, R.id.row_used, used.isEmpty() ? "" : context.getString(R.string.widget_used, used));
         show(row, R.id.row_limit, limit.isEmpty() ? "" : context.getString(R.string.widget_limit, limit));
         row.setViewVisibility(R.id.row_bar, percent.matches("[0-9]{1,3}") ? View.VISIBLE : View.GONE);
@@ -145,21 +201,33 @@ public class BalancesWidget extends VaultWidget {
         return height > 0 ? height : DEFAULT_HEIGHT_DP;
     }
 
-    private static int rowsHeight(int accounts, int cards) {
-        return accounts * ACCOUNT_DP + cards * CARD_DP + (accounts > 0 && cards > 0 ? DIVIDER_DP : 0);
+    private static boolean narrow(Context context, Bundle options) {
+        boolean landscape = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int width = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        return width > 0 && width < NARROW_DP;
     }
 
-    private static int[] fit(int accounts, int cards, float space) {
+    private static void stretchTo(RemoteViews views, int id, float height) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setViewLayoutHeight(id, height, TypedValue.COMPLEX_UNIT_DIP);
+    }
+
+    private static int[] fit(int pairs, int cards, int cardHeight, boolean cardFirst, float space) {
         int[] rows = { 0, 0 };
+        if (cardFirst && space >= cardHeight) {
+            rows[1]++;
+            space -= cardHeight;
+        }
         boolean added = true;
         while (added) {
             added = false;
-            if (rows[0] < accounts && rowsHeight(rows[0] + 1, rows[1]) <= space) {
+            if (rows[0] < pairs && space >= PAIR_DP) {
                 rows[0]++;
+                space -= PAIR_DP;
                 added = true;
             }
-            if (rows[1] < cards && rowsHeight(rows[0], rows[1] + 1) <= space) {
+            if (rows[1] < cards && space >= cardHeight) {
                 rows[1]++;
+                space -= cardHeight;
                 added = true;
             }
         }

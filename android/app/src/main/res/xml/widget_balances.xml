@@ -3,7 +3,7 @@
     android:description="@string/widget_balances_description"
     android:initialLayout="@layout/widget_balances"
     android:minWidth="250dp"
-    android:minHeight="180dp"
+    android:minHeight="250dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="110dp"
     android:previewImage="@mipmap/ic_launcher"

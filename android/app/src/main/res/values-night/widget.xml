@@ -4,7 +4,9 @@
     <color name="widget_border">#2A2D31</color>
     <color name="widget_text">#EDEFF1</color>
     <color name="widget_muted">#989DA6</color>
-    <color name="widget_track">#2F3338</color>
+    <color name="widget_bank_soft">#12312D</color>
+    <color name="widget_card_soft">#281F42</color>
+    <color name="widget_card_track">#46376F</color>
     <color name="widget_soon">#F2C063</color>
     <color name="widget_soon_surface">#35290F</color>
     <color name="widget_overdue">#FF9A92</color>

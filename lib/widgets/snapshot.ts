@@ -1,6 +1,6 @@
 import type { BankAccount, CreditCard } from "@/lib/types";
 import { cardDues } from "@/components/credit-cards/card-dues";
-import { bankNameOf } from "@/lib/banks";
+import { bankNameOf, banks } from "@/lib/banks";
 import { owedOf, utilizationOf } from "@/lib/credit-cards";
 import { formatInr, lastFour, localDateIso } from "@/lib/format";
 import { sumMoney } from "@/lib/money";
@@ -10,13 +10,15 @@ export type WidgetItem = {
   label: string;
   bank: string;
   last4: string;
+  brand: string;
+  mark: string;
   updatedOn?: string;
   amount?: string;
 };
 
 export type WidgetCardItem = WidgetItem & { state: "due" | "owed" | "clear"; dueOn?: string; autopay?: boolean; used?: string; limit?: string; percent?: string };
 
-export type WidgetSnapshot = { accounts: WidgetItem[]; cards: WidgetCardItem[]; total?: string };
+export type WidgetSnapshot = { accounts: WidgetItem[]; cards: WidgetCardItem[]; total?: string; cardTotal?: string };
 
 export type WidgetSource = {
   bankAccounts: BankAccount[];
@@ -48,7 +50,7 @@ function updatedDay(iso: string | undefined) {
 function base(item: BankAccount | CreditCard, number: string): WidgetItem {
   const bank = safeLabel(bankNameOf(item.bank, item.bankName));
   const updatedOn = updatedDay(item.balanceUpdatedOn);
-  return { id: item.id, label: safeLabel(item.nickname) || bank, bank, last4: lastFour(number), ...(updatedOn && { updatedOn }) };
+  return { id: item.id, label: safeLabel(item.nickname) || bank, bank, last4: lastFour(number), brand: item.bank, mark: item.bank === "other" ? bank.slice(0, 1).toUpperCase() : banks[item.bank].monogram, ...(updatedOn && { updatedOn }) };
 }
 
 function accountItem(account: BankAccount, withAmount: boolean): WidgetItem {
@@ -81,5 +83,6 @@ export function buildWidgetSnapshot(source: WidgetSource, access: WidgetAccess):
     accounts: source.bankAccounts.map((account) => accountItem(account, withAmount(account.id))),
     cards: source.creditCards.map((card) => cardItem(card, source.today, withAmount(card.id), all)),
     ...(all && balances.length > 0 && { total: shortInr(sumMoney(balances)) }),
+    ...(all && source.creditCards.length > 0 && { cardTotal: shortInr(sumMoney(source.creditCards.map(owedOf))) }),
   };
 }
